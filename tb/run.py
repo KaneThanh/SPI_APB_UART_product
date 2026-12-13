@@ -111,6 +111,8 @@ def main():
         print(f"Đã biên dịch {len(sources)} file testbench.")
         return 0
 
+    # apb_sva.sv bind vào module RTL; netlist không còn uart_regs.v nên bỏ qua
+    binds = ["sva_bind"] if any(path.name == "uart_regs.v" for path in args.rtl) else []
     failed = []
     databases = []
     for case in selected:
@@ -122,7 +124,7 @@ def main():
         try:
             output = execute(
                 "vsim", f"{top}.log", "-c", "-coverage", "-sv_seed", str(args.seed),
-                "-onfinish", "stop", top, "-do", script,
+                "-onfinish", "stop", top, *binds, "-do", script,
             )
             if re.findall(PASS_PATTERN, output) != [case] or not (build / database).is_file():
                 raise RuntimeError(f"Kết quả mô phỏng thiếu PASS hoặc UCDB. Log: {top}.log")
