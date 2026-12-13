@@ -48,7 +48,6 @@ test/apb_uart/sim_build/
 test/apb_uart/results.xml
 HANDOFF.md
 .plans/
-/plans/
 AGENTS.md
 draft.md
 # HTML

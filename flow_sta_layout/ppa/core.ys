@@ -1,0 +1,16 @@
+read_verilog base/src/*.v
+prep -top apb_uart -flatten
+async2sync
+rename apb_uart gold
+design -stash gold
+read_verilog candidate/src/*.v
+prep -top apb_uart -flatten
+async2sync
+rename apb_uart gate
+design -copy-from gold gold
+equiv_make gold gate equiv
+hierarchy -top equiv
+opt_clean
+equiv_simple
+equiv_induct -seq 2
+equiv_status -assert

@@ -1,0 +1,67 @@
+--- a/src/spi2apb.v
++++ b/src/spi2apb.v
+@@ -1,6 +1,7 @@
+ // SPI mode 0 slave -> APB4 master. 56-bit frame: cmd, turnaround, 32 data bits, status.
+ // A read runs after the 8th rising SCLK edge, a write after the 48th. SCLK is sampled in pclk, never a clock.
+-// One 32-bit shift register carries the command bits, pwdata in, and prdata out.
++// Share the low half between command, write and read. Separate upper halves
++// let synthesis prune unused write lanes and constant read bits in the UART.
+ module spi2apb
+   (input pclk, input presetn,
+    input spi_cs_n, input spi_sclk, input spi_mosi, output spi_miso,
+@@ -9,7 +10,7 @@
+   wire cs_n_s, sclk_s, mosi_s;
+   reg        sclk_q;
+   reg [5:0]  cnt_q;            // rising edges seen in this frame, saturates at 63
+-  reg [31:0] sr_q;
++  reg [15:0] sr_q, wr_hi_q, rd_hi_q;
+   reg        rw_q, cerr_q, perr_q;
+   reg [3:0]  addr_q;
+   reg        psel_q, penable_q, miso_q;
+@@ -18,7 +19,7 @@
+   wire rise    = active & sclk_s & ~sclk_q;
+   wire fall    = active & ~sclk_s & sclk_q;
+   wire in_data = (cnt_q >= 6'd16) & (cnt_q < 6'd48);
+-  wire rd_mode = (cnt_q >= 6'd8) & ~rw_q;                       // sr_q holds prdata, no shift-in
++  wire rd_mode = (cnt_q >= 6'd8) & ~rw_q;                       // sr_q holds the low read half, no shift-in
+   wire rd_go   = rise & (cnt_q == 6'd7) & ~sr_q[6] & ~(|sr_q[5:3]);
+   wire wr_go   = rise & (cnt_q == 6'd47) & rw_q & ~cerr_q;
+   wire access  = psel_q & penable_q & pready;
+@@ -35,7 +36,7 @@
+   assign pwrite   = rw_q;
+   assign paddr    = {6'd0, addr_q, 2'b00};
+   assign pstrb    = {4{rw_q}};
+-  assign pwdata   = sr_q;
++  assign pwdata   = {wr_hi_q, sr_q};
+   assign spi_miso = miso_q & ~spi_cs_n;                         // 0 as soon as CS rises, no synchroniser wait
+
+   always @(posedge pclk or negedge presetn)
+@@ -69,7 +70,7 @@
+       // bit k goes out on the falling edge after k rising edges
+       if (!active) miso_q <= 1'b0;
+       else if (fall) begin
+-        if (in_data)                 miso_q <= ~rw_q & ~cerr_q & sr_q[31];
++        if (in_data)                 miso_q <= ~rw_q & ~cerr_q & (cnt_q[5] ? sr_q[15] : rd_hi_q[15]);
+         else if (cnt_q == 6'd54)     miso_q <= cerr_q;
+         else if (cnt_q == 6'd55)     miso_q <= perr_q;
+         else                         miso_q <= 1'b0;
+@@ -85,8 +86,16 @@
+       addr_q <= {sr_q[2:0], mosi_s};
+     end
+
+-    if (access & ~rw_q)                       sr_q <= prdata;
+-    else if (rise & ~rd_mode)                 sr_q <= {sr_q[30:0], mosi_s};
+-    else if (fall & rd_mode & in_data)        sr_q <= {sr_q[30:0], 1'b0};
++    if (access & ~rw_q) begin
++      rd_hi_q <= prdata[31:16];
++      sr_q    <= prdata[15:0];
++    end else if (rise & ~rd_mode) begin
++      wr_hi_q <= {wr_hi_q[14:0], sr_q[15]};
++      sr_q    <= {sr_q[14:0], mosi_s};
++    end else if (fall & rd_mode & in_data) begin
++      // Falling edges 16..31 send the upper half, 32..47 the lower.
++      if (cnt_q[5]) sr_q <= {sr_q[14:0], 1'b0};
++      else rd_hi_q <= {rd_hi_q[14:0], 1'b0};
++    end
+   end
+ endmodule
