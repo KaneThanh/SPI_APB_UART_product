@@ -23,6 +23,12 @@ PKG=<thư mục gói> bash run_all_q25.sh                # tất cả
 
 Chạy lại cùng lệnh sẽ bỏ qua test đã PASS; `FRESH=1` để làm lại từ đầu. License Questa Starter chỉ cho một `vsim` một lúc.
 
+## Netlist Yosys (G4), ngày 2026-12-13
+
+20/20 test public PASS, seed 1, không SDF (`bash run_q25.sh none public 1`).
+Netlist do `make synth TOP=apb_uart` sinh trên server (Yosys 0.62), không commit.
+Kết quả: `reports/2026-12-13_netlist_yosys_public_seed1_summary.csv`.
+
 ## Kết quả ngày 2026-12-04
 
 Netlist và SDF từ `RUN_2026-12-04_10-05-28` (commit `3ac9584`), seed 1.
