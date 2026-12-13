@@ -1,0 +1,23 @@
+--- a/src/baud_gen.v
++++ b/src/baud_gen.v
+@@ -10,8 +10,10 @@
+   reg [3:0]  acc_q;
+   wire [4:0]  acc_sum = {1'b0, acc_q} + {1'b0, div_frac};
+   wire        carry   = acc_sum[4];                    // acc + div_frac >= 16
+-  wire [12:0] target  = {1'b0, div_int} + {12'd0, carry} - 13'd1;
+-  assign tick = en & ({1'b0, cnt_q} == target);
++  wire [11:0] next_cnt = cnt_q + 12'd1;
++  // Compare in parallel. The zero guard preserves the old 13-bit underflow case.
++  assign tick = en & (carry ? (cnt_q == div_int)
++                            : ((cnt_q == (div_int - 12'd1)) & (|div_int)));
+
+   // no reset: every user asserts clr before en (TX at the start bit, RX at the start edge), and tick is 0 while en = 0
+   always @(posedge pclk)
+@@ -23,6 +25,6 @@
+         cnt_q <= 12'd0;
+         acc_q <= acc_sum[3:0];
+       end else
+-        cnt_q <= cnt_q + 12'd1;
++        cnt_q <= next_cnt;
+     end
+ endmodule

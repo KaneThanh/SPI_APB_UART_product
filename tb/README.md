@@ -32,6 +32,7 @@ Runner tạo thư mục `run-*` chứa log và UCDB. Dùng `--out-dir` để ch�
 
 ## Phạm vi đã xác minh
 
+- `apb_sva.sv` chứa A-06…A-11, gắn bằng `bind` vào `uart_regs` và `apb_uart_core`, nên mọi ca có DUT RTL đều kiểm. `run.py` tự nạp top phụ `sva_bind` khi `--rtl` có `uart_regs.v`; với netlist thì bỏ qua.
 - Có 87 file ca và 5 module fixture. Bước `--list` so ID file và liên kết `covered by` với testplan. Compile xác nhận mã SystemVerilog; bước gắn DUT và mô phỏng quyết định kết quả của ca.
 - Các covergroup hiện có ghi nhận dạng khung, baud, APB, payload/parity, sai lệch tốc độ và lệnh SPI. Các bin và điểm đo Phần 5 còn thiếu được theo dõi trong [tiến độ triển khai](../docs/Testplan/FEATURE_testbenches.md).
 
@@ -86,6 +87,14 @@ CG-10 được C-16 lấy mẫu ở ±2 % và ±3 %; bin 0 % do ca khác lấy m
 
 ## Kết quả regression và lỗi RTL đã phát hiện
 
+### Regression ngày 2026-12-13 (RTL như `af339b0`, `src/` không đổi)
+
+- 87 ca (QuestaSim 10.7c, seed 1): **87/87 PASS**, 0 assertion fail.
+- `baud_env.sv` đã bỏ cổng `presetn` mà `baud_gen` không còn; 6 ca FAIL của các lần chạy trước nay PASS.
+- Cả A-01…A-15 đều được kích hoạt (cover `aNN_active`, số lần khác 0).
+- Code coverage của `src/` (`vcover report -byfile`): statement và branch **100 %** ở mọi file có lệnh. Chưa đạt mục tiêu nhóm: expression của `spi2apb.v` 82,14 %, chuyển trạng thái FSM của `uart_rx.v`, `uart_tx.v` khoảng 79–81 %.
+- Cấy lỗi vào bản copy của `src/` (mỗi lỗi một lần): A-06, A-07, A-08, A-09, A-11 tự báo fail. Với A-10, `check()` sẵn có trong H-16 báo trước; bỏ dòng đó ở bản copy thì A-10 báo fail.
+
 ### Regression ngày 2026-11-30 (RTL commit `af339b0`)
 
 - 87 ca (QuestaSim 10.7c, seed 1): **81/87 PASS**. C-16 PASS. 6 ca FAIL là H-03, H-04, T-2.8.1.1, T-2.8.2.1, T-2.8.2.2, C-02, cùng lỗi fixture `baud_env.sv` như ngày 2026-11-29 (mục dưới).
@@ -103,7 +112,7 @@ FAIL: H-03, H-04, T-2.8.1.1, T-2.8.2.1, T-2.8.2.2, C-02. Cả 6 ca dùng fixture
 (vopt-2912) Port 'presetn' not found in module 'baud_gen' (2nd connection).
 ```
 
-RTL đã bỏ cổng `presetn` của `baud_gen` (`src/baud_gen.v`), còn `TB_GUIDE.md` và `baud_env.sv` vẫn khai báo cổng này. Chạy thử trên bản copy đã bỏ `.presetn(presetn)` trong `baud_env.sv`: 6/6 PASS. Fixture **chưa sửa**, chờ chốt giao diện `baud_gen`.
+RTL đã bỏ cổng `presetn` của `baud_gen` (`src/baud_gen.v`), còn `TB_GUIDE.md` và `baud_env.sv` vẫn khai báo cổng này. Chạy thử trên bản copy đã bỏ `.presetn(presetn)` trong `baud_env.sv`: 6/6 PASS. Fixture đã sửa ngày 2026-12-13 (xem trên).
 
 ### Regression trước đó (2026-11-17, 2026-11-21)
 

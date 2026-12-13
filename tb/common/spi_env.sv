@@ -24,6 +24,9 @@ module spi_env;
   a15: assert property (@(posedge clk) disable iff (!reset_seen)
     {uio_oe, uio_out, uo_out[7]} === 17'h0) else $fatal(1, "%m A-15");
 
+  a14_active: cover property (@(posedge clk) disable iff (!reset_seen || !rst_n) cs_n[*3]);
+  a15_active: cover property (@(posedge clk) disable iff (!reset_seen) 1'b1);
+
   covergroup spi_commands with function sample(logic [7:0] cmd, int clocks);
     option.per_instance = 1;
     writes: coverpoint cmd[3:0] iff (cmd[7] && cmd[6:4] == 0 && clocks == 56) {

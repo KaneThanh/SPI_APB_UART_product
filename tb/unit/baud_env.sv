@@ -1,20 +1,18 @@
 module baud_env;
   timeunit 1ns;
   timeprecision 1ps;
-  logic pclk = 0, presetn = 1, clr = 0, en = 0;
+  logic pclk = 0, clr = 0, en = 0;
   logic [11:0] div_int = 1;
   logic [3:0] div_frac = 0;
   wire tick;
-  baud_gen dut (.pclk(pclk), .presetn(presetn), .clr(clr), .en(en),
+  baud_gen dut (.pclk(pclk), .clr(clr), .en(en),
     .div_int(div_int), .div_frac(div_frac), .tick(tick));
   always #20ns pclk = ~pclk;
   task automatic verify_ticks(input logic [15:0] baud);
     realtime previous_tick;
     int gap, long_gaps;
-    #1ns presetn = 0;
     repeat (2) @(negedge pclk);
     {div_frac,div_int} = baud;
-    presetn = 1;
     clr = 1;
     @(negedge pclk);
     clr = 0;

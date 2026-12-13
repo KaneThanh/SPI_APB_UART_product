@@ -1,0 +1,7 @@
+read_verilog base/src/spi2apb.v
+rename spi2apb spi_ref
+read_verilog candidate/src/sync_2ff.v candidate/src/spi2apb.v spi_compare.v
+prep -top spi_compare -flatten
+async2sync
+opt
+sat -seq 585 -prove mismatch 0 -verify -show-inputs
