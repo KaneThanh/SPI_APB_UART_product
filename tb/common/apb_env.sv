@@ -92,6 +92,7 @@ module apb_env #(parameter bit CORE = 0, parameter int TIMEOUT_MS = 100);
     @(negedge pclk);
     #1ns presetn = 0;
     #(settle);
+    a04_active: cover (!presetn);
     a04: assert ({tx, rts_n, irq, pslverr, pready} === 5'b11001)
       else $fatal(1, "%m A-04 async reset outputs");
     repeat (3) @(negedge pclk);
