@@ -40,10 +40,10 @@ YOSYS     ?= yosys
 STA       ?= sta
 VERILATOR ?= verilator
 LIBRELANE ?= librelane
-# Disable both project steps with CLOCK_ROOT_SPLIT=0, or only the slew ECO
-# with SELECTIVE_UPSIZING=0 to reproduce the v2.2 layout flow.
+# Disable both project steps with CLOCK_ROOT_SPLIT=0. Since v3.0 the slew ECO is off by default
+# (EXTRA_EXCLUDED_CELLS removes the weak drivers); SELECTIVE_UPSIZING=1 reproduces v2.3 with its config.
 CLOCK_ROOT_SPLIT ?= 1
-SELECTIVE_UPSIZING ?= 1
+SELECTIVE_UPSIZING ?= 0
 ifeq ($(CLOCK_ROOT_SPLIT),1)
 LAYOUT_PLUGIN_ENV = SELECTIVE_UPSIZING=$(SELECTIVE_UPSIZING) PYTHONPATH="$(CURDIR)$${PYTHONPATH:+:$$PYTHONPATH}"
 endif

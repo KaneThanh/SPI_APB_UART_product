@@ -118,10 +118,10 @@ make -C flow_sta_layout -k signoff TOP=apb_uart
 
 | Nội dung | Wrapper | APB |
 |---|---|---|
-| GDS v2.3 | [tt_um_hust_apb_uart.gds](../../runs/wokwi/final/gds/tt_um_hust_apb_uart.gds) | [apb_uart.gds](../../flow_sta_layout/librelane_apb_uart/runs/RUN_2026-12-14_07-18-51/final/gds/apb_uart.gds) |
-| LibreLane metrics | [metrics.json](../../runs/wokwi/final/metrics.json) | [metrics.json](../../flow_sta_layout/librelane_apb_uart/runs/RUN_2026-12-14_07-18-51/final/metrics.json) |
-| Bảng signoff | [metrics.md](../../flow_sta_layout/out/tt_um_hust_apb_uart/metrics.md) | [metrics.md](../../flow_sta_layout/out/apb_uart/metrics.md) |
-| Vi phạm SS/Max RC | [drv.rpt](../../flow_sta_layout/out/tt_um_hust_apb_uart/sta/post_ss_max/drv.rpt) | [drv.rpt](../../flow_sta_layout/out/apb_uart/sta/post_ss_max/drv.rpt) |
+| GDS v2.3 | [tt_um_hust_apb_uart.gds](../../runs/wokwi_v2.3/final/gds/tt_um_hust_apb_uart.gds) | [apb_uart.gds](../../flow_sta_layout/librelane_apb_uart/runs/RUN_2026-12-14_07-18-51/final/gds/apb_uart.gds) |
+| LibreLane metrics | [metrics.json](../../runs/wokwi_v2.3/final/metrics.json) | [metrics.json](../../flow_sta_layout/librelane_apb_uart/runs/RUN_2026-12-14_07-18-51/final/metrics.json) |
+| Bảng signoff | [metrics.md](../../runs/v2.3-signoff/tt_um_hust_apb_uart/metrics.md) | [metrics.md](../../runs/v2.3-signoff/apb_uart/metrics.md) |
+| Vi phạm SS/Max RC | [drv.rpt](../../runs/v2.3-signoff/tt_um_hust_apb_uart/sta/post_ss_max/drv.rpt) | [drv.rpt](../../runs/v2.3-signoff/apb_uart/sta/post_ss_max/drv.rpt) |
 | Log v2.3 | [Layout](../../runs/v2.3-logs/tt_um_hust_apb_uart-layout.log) · [Signoff](../../runs/v2.3-logs/tt_um_hust_apb_uart-signoff.log) | [Layout](../../runs/v2.3-logs/apb_uart-layout.log) · [Signoff](../../runs/v2.3-logs/apb_uart-signoff.log) |
 
 Các link kết quả trỏ tới file cục bộ do flow tạo và Git bỏ qua. `make harden` tái tạo `runs/wokwi`. `make harden_apb` tạo một run có timestamp và signoff mặc định chọn thư mục mới nhất. Có thể truyền `RUN=<thư mục run>` để kiểm tra một bản cụ thể. Bản sao layout v2.0 dùng để đối chiếu đã được xóa theo yêu cầu. Số đo cũ được lưu trong báo cáo và log còn lại.

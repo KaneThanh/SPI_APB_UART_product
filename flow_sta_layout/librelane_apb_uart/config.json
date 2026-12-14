@@ -21,7 +21,11 @@
   "DESIGN_REPAIR_MAX_SLEW_PCT": 45,
   "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 40,
   "CTS_SINK_CLUSTERING_ENABLE": true,
-  "CTS_SINK_CLUSTERING_SIZE": 8,
+  "CTS_SINK_CLUSTERING_SIZE": 10,
+  "CTS_SINK_CLUSTERING_MAX_DIAMETER": 80,
+  "//": "v3.0: same CTS, hold margin and excluded cells as src/config.json.",
+  "CTS_ROOT_BUFFER": "sky130_fd_sc_hd__clkbuf_2",
+  "EXTRA_EXCLUDED_CELLS": ["sky130_fd_sc_hd__buf_1", "sky130_fd_sc_hd__clkbuf_1", "sky130_fd_sc_hd__a2111oi_1"],
   "//": "SDC: LibreLane default base.sdc, same values as constraints/apb_uart.sdc.",
   "SYNTH_STRATEGY": "AREA 0",
 
@@ -30,8 +34,8 @@
   "FP_CORE_UTIL": 40,
   "PL_TARGET_DENSITY_PCT": 55,
 
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.03,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.02,
   "SETUP_VIOLATION_CORNERS": ["*"],
   "HOLD_VIOLATION_CORNERS": ["*"],
   "RUN_LINTER": true,
