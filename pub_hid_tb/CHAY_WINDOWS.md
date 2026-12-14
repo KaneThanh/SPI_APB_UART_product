@@ -21,6 +21,13 @@ bash regress_win.sh hidden 7 run_s7 # seed 7, kết quả ở run_s7/
 
 RTL mặc định là `../src/*.v` (trên Windows `../rtl` thường chỉ là file text). Linux có Questa và make: xem `README.md`.
 
+## Kết quả 2026-12-14 (seed 1, commit `c1b9976`)
+
+| Suite | PASS | CSV |
+|---|---|---|
+| public | 20/20 | `reports/2026-12-14_public_seed1_q25_summary.csv` |
+| hidden | 108/108 | `reports/2026-12-14_hidden_seed1_q25_summary.csv` |
+
 ## Kết quả 2026-11-30 (5 seed, RTL commit `af339b0`)
 
 | Seed | public | hidden |

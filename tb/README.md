@@ -87,6 +87,13 @@ CG-10 được C-16 lấy mẫu ở ±2 % và ±3 %; bin 0 % do ca khác lấy m
 
 ## Kết quả regression và lỗi RTL đã phát hiện
 
+### Regression ngày 2026-12-14 (commit `c1b9976`, `src/` như commit `b9c2f01`)
+
+- 87 ca (QuestaSim 10.7c, seed 1): **87/87 PASS**. Log: `tb/reports/2026-12-14_tb87_seed1_q107_run.log`.
+- Bộ của thầy trong `pub_hid_tb/` (Questa FSE 25.1, `-nocvg`, seed 1): public **20/20**, hidden **108/108 PASS**.
+- Độ phủ code gộp theo file (`vcover`, gồm cả testbench): 88,72 %; chưa tách riêng RTL.
+- Chỉ mô phỏng RTL với một seed; không chạy GLS.
+
 ### Regression ngày 2026-12-13 (RTL như `af339b0`, `src/` không đổi)
 
 - 87 ca (QuestaSim 10.7c, seed 1): **87/87 PASS**, 0 assertion fail.

@@ -3478,3 +3478,13 @@ Không có test FAIL ở seed nào, `errors` = 0 ở mọi test.
 Số `checks` thay đổi theo seed ở 9 test hidden (H3.23, H3.24, H3.25, H4.36, H5.07, H7.01, H7.02, H7.03, H7.04), cho thấy seed có đổi kích thích của các test này. Số `checks` của các test còn lại và của bộ public không đổi; chỉ từ CSV không biết được dữ liệu của chúng có đổi theo seed hay không.
 
 CSV: `pub_hid_tb/reports/2026-11-30_{public,hidden}_seed<seed>_q25_summary.csv`.
+
+## 7. Chạy lại ngày 2026-12-14
+
+Cùng simulator và tuỳ chọn ở mục 1, seed 1, commit `c1b9976`. `src/` đã đổi so với các mục trên (`baud_gen.v`, `spi2apb.v`, `uart_regs.v`, commit `b9c2f01`).
+
+| Public | Hidden | G1 | G2 | G3 | G4 | G5 | G6 | G7 | FAIL | checks (hidden) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 20/20 | 108/108 | 12/12 | 10/10 | 30/30 | 36/36 | 8/8 | 8/8 | 4/4 | 0 | 12527276 |
+
+CSV: `pub_hid_tb/reports/2026-12-14_{public,hidden}_seed1_q25_summary.csv`. Input/output ở mục 5 vẫn là của lần chạy 2026-11-29, không ghi lại cho RTL mới.
