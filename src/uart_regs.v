@@ -38,15 +38,16 @@ module uart_regs
   wire        soft_rst_req = sel_ctrl & pstrb[1] & pwdata[8];
   wire        start_req    = sel_ctrl & pstrb[0] & pwdata[0];
   wire        busy         = ~tx_done | rx_busy;
-  wire [15:0] baud_d       = {pstrb[1] ? pwdata[15:8] : baud_q[15:8],
-                              pstrb[0] ? pwdata[7:0]  : baud_q[7:0]};
+  // E5 checks just the integer bits in each lane after strobe selection.
+  wire        lo_zero      = pstrb[0] ? ~|pwdata[7:0]  : ~|baud_q[7:0];
+  wire        hi_zero      = pstrb[1] ? ~|pwdata[11:8] : ~|baud_q[11:8];
 
   wire e1 = ~addr_ok;
   wire e2 = pwrite & (sel_rxdata | sel_stat);
   // TXDATA holds only tx_data[7:0] in lane 0; lanes 1-3 are rfu, so only pstrb[0] can be an E3 (spec 1.2, SI-04)
   wire e3 = pwrite & ~tx_done & ((sel_txdata & pstrb[0]) | (start_req & ~soft_rst_req));
   wire e4 = pwrite & busy & ((sel_cfg & pstrb[0]) | (sel_baud & (|pstrb[1:0])));
-  wire e5 = pwrite & sel_baud & (baud_d[11:0] == 12'd0);
+  wire e5 = pwrite & sel_baud & hi_zero & lo_zero;
 
   wire wr          = access & pwrite & ~pslverr;
   wire soft_rst_wr = wr & soft_rst_req;
@@ -126,7 +127,8 @@ module uart_regs
         if (wr) begin
           if (sel_txdata & pstrb[0]) txdata_q <= pwdata[7:0];
           if (sel_cfg & pstrb[0])    cfg_q    <= pwdata[6:0];
-          if (sel_baud)              baud_q   <= baud_d;
+          if (sel_baud & pstrb[0])   baud_q[7:0]  <= pwdata[7:0];
+          if (sel_baud & pstrb[1])   baud_q[15:8] <= pwdata[15:8];
           if (sel_ier & pstrb[0])    ier_q    <= pwdata[2:0];
         end
         if (rx_valid) begin

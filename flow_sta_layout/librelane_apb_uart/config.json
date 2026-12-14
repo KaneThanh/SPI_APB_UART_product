@@ -16,6 +16,12 @@
 
   "CLOCK_PORT": "pclk",
   "CLOCK_PERIOD": 40,
+  "RUN_POST_GRT_DESIGN_REPAIR": true,
+  "RUN_POST_GRT_RESIZER_TIMING": true,
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 45,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 40,
+  "CTS_SINK_CLUSTERING_ENABLE": true,
+  "CTS_SINK_CLUSTERING_SIZE": 8,
   "//": "SDC: LibreLane default base.sdc, same values as constraints/apb_uart.sdc.",
   "SYNTH_STRATEGY": "AREA 0",
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compare the working RTL and a patched scratch copy with identical constraints.
+# Compare the v1.0 RTL with the working tree or a subset of the v2 changes.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -7,19 +7,19 @@ work=$(mktemp -d)
 echo "PPA experiment in $work"
 cd "$work"
 mkdir -p base/flow_sta_layout
-cp -R "$root/src" base/
+git -C "$root" archive fc44791dea6412bf15254471e84f7d582bbd6a9c src | tar -x -C base
 cp -R "$root/flow_sta_layout"/{Makefile,synth,sta,constraints,lec} base/flow_sta_layout/
 cp -R base candidate
-for change in "${@:-all}"; do
-  case "$change" in
-    all) patches=("$here"/*.patch) ;;
-    spi2apb|uart_regs|baud_gen) patches=("$here/$change.patch") ;;
-    *) echo "Expected spi2apb, uart_regs or baud_gen" >&2; exit 2 ;;
-  esac
-  for file in "${patches[@]}"; do
-    patch --batch --forward -d candidate -p1 < "$file"
+if [[ $# == 0 || ( $# == 1 && $1 == all ) ]]; then
+  cp -R "$root/src/." candidate/src/
+else
+  for change in "$@"; do
+    case "$change" in
+      spi2apb|uart_regs|baud_gen) patch --batch --forward -d candidate -p1 < "$here/$change.patch" ;;
+      *) echo "Expected spi2apb, uart_regs or baud_gen" >&2; exit 2 ;;
+    esac
   done
-done
+fi
 
 cp "$here/spi_compare.v" .
 yosys -q -l core.log -s "$here/core.ys"

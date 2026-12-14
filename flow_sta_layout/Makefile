@@ -40,6 +40,13 @@ YOSYS     ?= yosys
 STA       ?= sta
 VERILATOR ?= verilator
 LIBRELANE ?= librelane
+# Disable both project steps with CLOCK_ROOT_SPLIT=0, or only the slew ECO
+# with SELECTIVE_UPSIZING=0 to reproduce the v2.2 layout flow.
+CLOCK_ROOT_SPLIT ?= 1
+SELECTIVE_UPSIZING ?= 1
+ifeq ($(CLOCK_ROOT_SPLIT),1)
+LAYOUT_PLUGIN_ENV = SELECTIVE_UPSIZING=$(SELECTIVE_UPSIZING) PYTHONPATH="$(CURDIR)$${PYTHONPATH:+:$$PYTHONPATH}"
+endif
 
 # ---- design --------------------------------------------------------------------------------------
 CORE_SRC  := $(addprefix $(ROOT)/src/,sync_2ff.v baud_gen.v uart_tx.v uart_rx.v uart_regs.v apb_uart_core.v)
@@ -120,10 +127,10 @@ lec_syn:
 harden:
 	@test -x $(TT_REPO)/tt/tt_tool.py || { echo "missing $(TT_REPO)/tt: clone tt-support-tools there (README.md)"; exit 2; }
 	@test -f $(TT_VENV)/bin/activate || { echo "missing $(TT_VENV): create the tt_tool venv (README.md)"; exit 2; }
-	cd $(TT_REPO) && . $(TT_VENV)/bin/activate && ./tt/tt_tool.py --create-user-config && ./tt/tt_tool.py --harden --no-docker
+	cd $(TT_REPO) && . $(TT_VENV)/bin/activate && ./tt/tt_tool.py --create-user-config && $(LAYOUT_PLUGIN_ENV) ./tt/tt_tool.py --harden --no-docker
 
 harden_apb:
-	$(LIBRELANE) --pdk-root $(PDK_ROOT) librelane_apb_uart/config.json
+	$(LAYOUT_PLUGIN_ENV) $(LIBRELANE) --pdk-root $(PDK_ROOT) librelane_apb_uart/config.json
 
 # ---- 6. post-layout STA: extracted RC; sta_post.tcl sets propagated clocks when SPEF is given ----
 # setup at the slow corner with max RC, hold at the fast corner with min RC, tt for power.

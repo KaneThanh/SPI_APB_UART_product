@@ -56,6 +56,8 @@ echo 'export LD_LIBRARY_PATH=<dir with glibc-2.40>:$LD_LIBRARY_PATH' >> .venv-tt
 
 `make harden` activates `.venv-tt` itself (`TT_VENV` overrides the path).
 
+The [PPA and layout handoff](../docs/layout/BAN_GIAO_PPA_LAYOUT.md) records the current run, configuration, and sign-off status. Local `make harden` and `make harden_apb` split the clock root after CTS and selectively upsize six drivers across the two designs after post-GRT timing repair. Use `SELECTIVE_UPSIZING=0` to omit the netlist-specific upsizing step or `CLOCK_ROOT_SPLIT=0` to disable both custom steps.
+
 All commands below run in `flow_sta_layout/`. `TOP` defaults to `tt_um_hust_apb_uart`. Add `TOP=apb_uart` for the plain APB top: it is checked with STA, LEC and GLS but is not taped out.
 
 ## 2. Run order
@@ -81,7 +83,7 @@ Run the steps in this order. Each step must be clean before the next (rule: neve
 - **Step 1.** `scripts/lint.sh` (repository root) also runs the Yosys `proc` latch check (REQ-RTL-03).
 - **Step 2.** The netlist is for STA, LEC and early GLS only, because LibreLane synthesises again.
 - **Step 3.** Before layout the clock is ideal and wires have no RC. If setup fails here, the RTL or the SDC is wrong: do not go to layout (zero-interconnect sanity check). Design-rule violations in `checks.rpt` are expected here, because reset and clock nets are not buffered yet. The resizer fixes them in layout.
-- **Step 5.** `harden` runs `tt_tool.py` in the repository root on `src/config.json` and the `source_files` of `info.yaml`. On GitHub the `gds` workflow does the same on every push; download its `gds` artifact into `../runs/wokwi` to sign off that run.
+- **Step 5.** `harden` runs `tt_tool.py` in the repository root with `src/config.json` and the `source_files` in `info.yaml`. The GitHub `gds` workflow invokes the Tiny Tapeout action directly. Its artifact reflects that CI flow. Pass its run directory to `make signoff RUN=<directory>` to check it separately.
 - **Step 6.** This cross-checks LibreLane's own 9-corner STA, with full path reports. With SPEF, `sta_post.tcl` switches the clock to propagated. Read `recrem.rpt` for the reset and `cs_to_miso.rpt` for the combinational SPI path.
 - **Step 8.** The testbench comes from verification:
 

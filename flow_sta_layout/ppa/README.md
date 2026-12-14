@@ -2,7 +2,7 @@
 
 **Start with the SPI split for power. Try all three patches for area.** The split alone removed 16 mapped flip-flops and reduced estimated wrapper power by 8.6%. All three together saved 991 µm² of mapped cell area (9.3%) and 8.3% of estimated power while preserving wrapper setup slack. The 1×1 tile footprint stays fixed.
 
-These are optional patches against `30bc7f2`. The comparison leaves `src/`, the implementation scripts and existing reports untouched.
+The working RTL includes all three changes. The script extracts the v1.0 baseline from Git commit `fc44791` (same RTL as `30bc7f2`). For shallow clones, fetch the baseline first with `git fetch origin v1.0`. With no arguments it compares the working RTL to that baseline. With module names it applies just those patches to a scratch copy of v1.0. The power step runs a functional gate-level simulation.
 
 ## Measurements
 

@@ -1,11 +1,17 @@
 {
   "//": "Tiny Tapeout config (this repository follows ttsky-verilog-template). tt_tool and the gds action read it from src/.",
-  "//": "Base: ttsky-verilog-template src/config.json, every key kept with its value except CLOCK_PERIOD.",
+  "//": "Base: ttsky-verilog-template src/config.json.",
   "//": "DESIGN_NAME, VERILOG_FILES and DIE_AREA come from info.yaml through tt_tool.",
 
   "PL_TARGET_DENSITY_PCT": 60,
   "//": "Spec REQ-GEN-01: 25 MHz. The template uses 20 ns.",
   "CLOCK_PERIOD": 40,
+  "RUN_POST_GRT_DESIGN_REPAIR": true,
+  "RUN_POST_GRT_RESIZER_TIMING": true,
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 30,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 40,
+  "CTS_SINK_CLUSTERING_ENABLE": true,
+  "CTS_SINK_CLUSTERING_SIZE": 8,
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
   "RUN_LINTER": 1,

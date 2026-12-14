@@ -7,6 +7,7 @@ APB-UART with a `spi2apb` bridge in the Tiny Tapeout wrapper `tt_um_hust_apb_uar
 - Specification: [docs/specs/APB_UART_Specification.md](docs/specs/APB_UART_Specification.md)
 - Datasheet text for Tiny Tapeout: [docs/info.md](docs/info.md)
 - Implementation flow (lint, synthesis, STA, LEC, harden, GLS, sign-off): [flow_sta_layout/README.md](flow_sta_layout/README.md)
+- PPA and layout handoff for the current implementation: [docs/layout/BAN_GIAO_PPA_LAYOUT.md](docs/layout/BAN_GIAO_PPA_LAYOUT.md)
 
 This repository follows the layout of [ttsky-verilog-template](https://github.com/TinyTapeout/ttsky-verilog-template).
 
