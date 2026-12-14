@@ -1,0 +1,18 @@
+# File sinh ra khi build / mô phỏng: tạo lại bằng lệnh trong README, không commit
+**/sim/work/
+**/sim/transcript
+**/sim/modelsim.ini
+**/quartus/db/
+**/quartus/incremental_db/
+**/quartus/output_files/
+**/quartus/nios_sys/
+**/quartus/nios_sys.qsys
+**/quartus/nios_sys.sopcinfo
+*.log
+*.qws
+gdbopxdriscv.ini
+pc_app/self-test.txt
+*.exe
+**/software/
+# Repo gốc chặn *.html; trang giải thích demo cần giữ
+!docs/demo_2board.html
