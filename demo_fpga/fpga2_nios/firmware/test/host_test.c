@@ -178,7 +178,7 @@ static void run_us(uint32_t us)
 
 static int count_st(void) { int k = 0; for (const char *p = mock_out; (p = strstr(p, "ST ")); p++) k++; return k; }
 
-static uint8_t pattern[4096];
+static uint8_t pattern[9008];
 static void make_pattern(int n) { for (int i = 0; i < n; i++) pattern[i] = (uint8_t)('0' + i % 75); }
 
 /* Bật chế độ thời gian: TX phát 1 byte mất đúng 1 ký tự, giống phía nhận. */
@@ -234,13 +234,13 @@ static void speed_cases(void)
     int frames = 0; for (int i = 0; i < 16; i++) frames += mock_nrd[i] + mock_nwr[i];
     check("R5", frames <= 25, "IP rảnh 1 s: chỉ ~20 khung (lưới STAT 50 ms), không polling SPI");
 
-    /* Chuỗi dài hơn sức chứa hàng đợi echo: nhận vẫn đủ, echo bỏ bớt và đếm được, firmware không treo. */
-    boot_timed(T_115200); make_pattern(4000); mock_stream(pattern, 4000, T_115200);
-    run_us(4000u * (T_115200 + 600) / 10 + 2000); run(50);
-    unsigned drop = 0; const char *d = strstr(mock_out, "drop="), *dn;
+    /* Chuỗi dài 9000 byte ở 115200: echo ngay trong vòng nhận nên hàng đợi (8192) không đầy; nhận và echo đủ, không bỏ byte nào. */
+    boot_timed(T_115200); make_pattern(9000); mock_stream(pattern, 9000, T_115200);
+    run_us(9000u * (T_115200 + 600) / 10 + 2000); run(50);
+    unsigned drop = 0xFFFFu; const char *d = strstr(mock_out, "drop="), *dn;   /* 0xFFFF: chưa đọc được trường drop thì không được coi là 0 */
     while (d && (dn = strstr(d + 1, "drop="))) d = dn;                 /* giá trị mới nhất */
     if (d) sscanf(d, "drop=%x", &drop);
-    check("R6", ip.overrun_count == 0 && has("n=FA0/") && drop > 0, "4000 byte ở 115200: nhận đủ, echo bỏ bớt và đếm drop>0");
+    check("R6", ip.overrun_count == 0 && has("n=2328/") && d && drop == 0, "9000 byte ở 115200: nhận đủ, echo đủ, không overrun, drop=0 (đọc được từ dòng ST)");
 }
 
 /* Lỗi đi qua dây irq (IER = 4): byte lỗi -> đọc STAT ngay trước RXDATA để đếm đúng loại lỗi. */
@@ -317,9 +317,9 @@ static void hex_cases(void)
 
     boot(); mock_out[0] = 0; mock_jtag_feed("DUMP\n"); run(10);
     const char *l = strstr(mock_out, "ST ");
-    unsigned mis = 9, tmax = 0, drop = 9, tslow = 0; char end = 0;
-    int ok = l && sscanf(strstr(l, " mis="), " mis=%x tmax=%x drop=%x tslow=%x%c", &mis, &tmax, &drop, &tslow, &end) == 5;
-    check("X3", ok && mis == 0 && drop == 0 && end == '\n', "đuôi dòng ST: mis=0 tmax=<hex> drop=0 tslow=<hex> rồi xuống dòng");
+    unsigned mis = 9, tmax = 0, drop = 9, tslow = 0, tspi = 0, sum = 9; char end = 0;
+    int ok = l && sscanf(strstr(l, " mis="), " mis=%x tmax=%x drop=%x tslow=%x tspi=%x sum=%x%c", &mis, &tmax, &drop, &tslow, &tspi, &sum, &end) == 7;
+    check("X3", ok && mis == 0 && drop == 0 && sum == 0 && end == '\n', "đuôi dòng ST: mis=0 tmax=<hex> drop=0 tslow=<hex> tspi=<hex> sum=0 rồi xuống dòng");
 
     /* tmax chỉ tính vòng nhanh; vòng có lệnh PC hoặc việc chậm vào tslow. DUMP đọc 4 thanh ghi = 89,6 µs. */
     boot(); run(20); mock_jtag_feed("DUMP\n"); run(20); mock_out[0] = 0; mock_jtag_feed("DUMP\n"); run(20);
@@ -342,10 +342,126 @@ static void race_cases(void)
     check("Q4", has("n=1/1/0/0/1/0"), "byte 2 tới giữa vòng (sau đọc dây): overrun vẫn được đếm");
 }
 
+/* Lưới STAT: rx_done lên SAU lúc đọc dây đầu vòng, TRƯỚC lúc đọc STAT. Dây và STAT lệch chỉ vì thời điểm
+ * lấy mẫu, không phải dây hỏng: không được tính mis (báo giả khi có lưu lượng). */
+static int mi_fired;
+static void mi_hook(void) { if (!mi_fired && mock_t >= 500000) { mi_fired = 1; ip.rx_done = 1; } }
+static void mis_race_cases(void)
+{
+    boot(); mi_fired = 0; mock_after_gpio = mi_hook;
+    run(60); mock_after_gpio = 0;
+    check("MI1", mi_fired && mis_value() == 0, "rx_done lên giữa lúc đọc dây và đọc STAT: mis = 0 (dây kẹt vẫn đếm: N1)");
+}
+
+static void measure_cases(void)
+{
+    boot(); mock_frame_t = 249;                    /* 24,9 µs: SPI 2,25 MHz của STM32 */
+    mock_pc_send('A', 0, 0); run(10); mock_pc_send('B', 0, 0); run(10);
+    check("MS1", has("sum=83"), "sum = 0x41 + 0x42 = 0x83");
+    check("MS2", has("tspi=18"), "tspi = 24 µs (hex 18) khi khung 24,9 µs");
+    boot();
+    check("MS3", has("sum=0 ") || has("sum=0\n"), "sau boot sum = 0");
+}
+
+/* ---------- Bổ sung 6: cổng echo theo ngân sách thời gian (3 khung SPI + biên 5 µs so với 1 ký tự) ---------- */
+#define T_230400 436u
+static unsigned st_hex(const char *key)                       /* giá trị mới nhất của "key=" trong mock_out */
+{
+    unsigned v = 0; const char *d = strstr(mock_out, key), *dn;
+    while (d && (dn = strstr(d + 1, key))) d = dn;
+    if (d) sscanf(d + strlen(key), "%x", &v);
+    return v;
+}
+
+/* Boot 115200, đặt khung/CPU, chạy yên 60 ms để lưới STAT đo lại tspi, rồi (nếu cần) đổi BAUD. */
+static void boot_budget(uint32_t frame, uint32_t cpu, int baud_d006)
+{
+    boot_timed(T_115200); mock_frame_t = frame; mock_cpu_t = cpu; run(60);
+    if (baud_d006) { mock_jtag_feed("BAUD D006\n"); run(60); }
+}
+
+static void budget_cases(void)
+{
+    boot_budget(249, 20, 0); make_pattern(400); mock_stream(pattern, 400, T_115200);
+    run_us(400u * T_115200 / 10); run_us(60000); run(50);
+    check("BG1", ip.overrun_count == 0 && ip.nsent == 400 && memcmp(ip.sent, pattern, 400) == 0, "115200, khung 24,9 µs: echo ngay, đủ 400, không overrun");
+
+    boot_budget(249, 20, 1); make_pattern(400); mock_stream(pattern, 400, T_230400);
+    run_us(400u * T_230400 / 10);
+    int early = ip.overrun_count == 0 && ip.nsent == 0;
+    run_us(60000); run(50); mock_out[0] = 0; mock_jtag_feed("DUMP\n"); run(20);
+    check("BG2", early && ip.overrun_count == 0 && ip.nsent == 400 && memcmp(ip.sent, pattern, 400) == 0 && has("n=190/190/"),
+          "230400: không echo khi đang nhận; echo sau khi yên; đủ 400, đúng thứ tự, n=190/190");
+
+    boot_budget(249, 20, 1); make_pattern(8200); mock_stream(pattern, 8200, T_230400);
+    run_us(8200u * T_230400 / 10); run_us(700000); mock_out[0] = 0; mock_jtag_feed("DUMP\n"); run(20);
+    check("BG3", ip.overrun_count == 0 && st_hex("drop=") == 8, "230400: 8200 byte, hàng đợi 8192 đầy: không overrun, drop=8");
+
+    boot_budget(224, 0, 0); make_pattern(200); mock_stream(pattern, 200, T_115200);
+    run_us(200u * T_115200 / 10 - 2000);
+    check("BG4", ip.nsent > 0 && ip.overrun_count == 0, "khung 22,4 µs, CPU 0: echo ngay trong lúc nhận");
+
+    boot_budget(300, 0, 0); make_pattern(200); mock_stream(pattern, 200, T_115200);
+    run_us(200u * T_115200 / 10);
+    int none = ip.nsent == 0 && ip.overrun_count == 0;
+    run_us(40000); run(50);
+    check("BG5", none && ip.overrun_count == 0 && ip.nsent == 200, "khung 30 µs (3×30+5 > 86): chờ yên rồi mới echo, không overrun");
+
+    boot_budget(249, 20, 0); mock_jtag_feed("BAUD D006\n"); run(60);
+    make_pattern(200); mock_stream(pattern, 200, T_230400);
+    run_us(200u * T_230400 / 10); run_us(30000);
+    check("BG6", ip.overrun_count == 0, "đổi BAUD D006 giữa chừng: ngân sách tính lại, không overrun");
+}
+
+/* Lệnh LOG: in lại đúng byte CPU đã nhận từ IP (không qua echo). Đọc các dòng "LG <idx> <hex>" trong mock_out. */
+static int lg_lines, lg_first = -1, lg_bad;
+static void lg_parse(const uint8_t *expect_base, int base)   /* expect_base[i] = byte tuyệt đối base + i */
+{
+    lg_lines = 0; lg_first = -1; lg_bad = 0;
+    for (const char *p = mock_out; (p = strstr(p, "LG ")); p++) {
+        unsigned idx; int pos = 0;
+        if (!strncmp(p, "LG END", 6) || sscanf(p, "LG %x %n", &idx, &pos) < 1 || !pos) continue;
+        if (lg_first < 0) lg_first = (int)idx;
+        lg_lines++;
+        for (const char *h = p + pos; *h != '\n'; h += 2, idx++) {
+            unsigned b; if (sscanf(h, "%2x", &b) != 1 || b != expect_base[idx - base]) { lg_bad = 1; break; }
+        }
+    }
+}
+
+static void log_cases(void)
+{
+    boot();
+    for (const char *p = "Hello"; *p; p++) { mock_pc_send((uint8_t)*p, 0, 0); run(10); }
+    mock_out[0] = 0; mock_jtag_feed("LOG\n"); run(30);
+    check("LG1", has("LG 0 48656C6C6F\n") && has("LG END 5\n"), "Hello rồi LOG -> LG 0 48656C6C6F và LG END 5");
+
+    static uint8_t seq[300];
+    for (int i = 0; i < 300; i++) seq[i] = (uint8_t)i;
+    boot_timed(T_115200); mock_stream(seq, 300, T_115200);
+    run_us(300u * (T_115200 + 600) / 10 + 2000); run(50);
+    mock_out[0] = 0; mock_jtag_feed("LOG\n"); run(100);
+    lg_parse(seq + 44, 44);
+    check("LG2", ip.overrun_count == 0 && lg_first == 0x2C && lg_lines == 8 && !lg_bad && has("LG END 12C\n"),
+          "300 byte rồi LOG -> 256 byte cuối, dòng đầu idx 2C, 8 dòng, byte đúng, LG END 12C");
+
+    boot(); mock_out[0] = 0; mock_jtag_feed("LOG\n"); run(30);
+    check("LG3", has("LG END 0\n") && !strstr(mock_out, "LG 0") && !strstr(mock_out, "LG 2"), "chưa nhận byte nào -> chỉ LG END 0");
+
+    boot(); mock_jtag_feed("ECHO 0\n"); run(5);
+    for (int i = 0; i < 70; i++) { mock_pc_send(seq[i], 0, 0); run(3); }
+    mock_jtag_full = 1; mock_out[0] = 0; mock_jtag_feed("LOG\n"); run(30);
+    int held = !has("LG ");
+    mock_jtag_full = 0; run(30);
+    lg_parse(seq, 0);
+    check("LG4", held && lg_first == 0 && lg_lines == 3 && !lg_bad && has("LG 40 ") && has("LG END 46\n"),
+          "FIFO JTAG đầy lúc LOG: không mất dòng, thả ra thì đủ 3 dòng đúng thứ tự + LG END 46");
+}
+
 int main(void)
 {
     frame_cases(); init_echo_cases(); error_cases(); config_cases(); misc_cases(); jtag_cases(); hold_cases(); wire_cases();
-    speed_cases(); irq_err_cases(); net_cases(); display_rate_cases(); hex_cases(); race_cases();
+    speed_cases(); irq_err_cases(); net_cases(); display_rate_cases(); hex_cases(); race_cases(); mis_race_cases(); measure_cases(); budget_cases(); log_cases();
     printf(failed ? "TONG: FAIL %d ca\n" : "TONG: PASS\n", failed);
     return failed != 0;
 }

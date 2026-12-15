@@ -78,3 +78,18 @@ PC → Nios: `CFG HH`, `BAUD HHHH`, `IER H`, `ECHO 0|1`, `HOLD 0|1`, `DUMP`
 | M4 | SimDecoder | `44` / `41 43 00 44` / `42 43 01` (gói bị cắt) | dữ liệu `AB`, CTS cuối = 1 | TCP cắt gói tuỳ ý |
 | P11 | ParseStatus | `n=FA0/…` | nhận = 4000 | **từ 14/12 khuya: mọi số trong dòng ST là hex** (firmware bỏ snprintf, không phép chia); P1 dùng `n=C/B/1/0/2/0` = 12/11/1/0/2/0, P8 dùng `tmax=3D` = 61 |
 | P12 | ParseStatus | `tslow=177` / thiếu | Tslow = 375 / null | vòng chậm tách khỏi tmax (15/12) |
+| B5–B11 | ParseBaudInput (ô Baud tự nhập, 15/12) | `0x500D`→0x500D; `117371`→0x500D; trống→null không lỗi; `abc`→lỗi; `0x9000`→0x9000 (cho thử E5); `100`→lỗi (div_int > 4095); `0x1FFFF`→lỗi | KB3 dung sai baud, KB10 E5 làm trên app, không cần juart |
+| SG1 | ParseStatus (STM32, 15/12) | dòng có ` tspi=18 sum=83` | Sum = 0x83, Tspi = 0x18 | firmware STM32 in sum, tspi dạng hex |
+| SG2 | ParseStatus | `sum=FFFFFFFF` | `(uint)Sum == 0xFFFFFFFF` | sum là uint32 mod 2^32, int? giữ cùng bit |
+| SG3 | ParseStatus | dòng không có sum, tspi | không lỗi, Sum = Tspi = null | firmware Nios cũ vẫn dùng được |
+| SG4 | StageReport | gửi 400 tổng 0x1234, nhận 400 tổng 0x1234, echo 400/400 | `IP→CPU: 400/400 (100 %) \| CPU→PC: 400/400` | không mất |
+| SG5 | StageReport | gửi 400 tổng 0x1234, nhận 380 tổng 0x1000, echo 380/380 | `IP→CPU: 380/400 (mất 20) \| CPU→PC: 380/380` | mất ở chặng 1 |
+| SG6 | StageReport | gửi 400, nhận 400 cùng tổng, echo 390/400 | `IP→CPU: 400/400 (100 %) \| CPU→PC: 390/400 (mất 10)` | mất ở chặng 2 (CPU→PC), chặng 1 đủ |
+| SG7 | StageReport | gửi 400 tổng 0x1234, nhận 400 tổng 0x1000, echo 400/400 | `IP→CPU: 400/400 (sai nội dung) \| CPU→PC: 400/400` | cùng số byte nhưng khác tổng = sai nội dung |
+| LGA1 | ParseLog | `LG 2C 48656C` | true, idx 0x2C, 3 byte, end = -1 | dòng dữ liệu LOG |
+| LGA2 | ParseLog | `LG END 12C` | true, end 0x12C, data null | dòng kết thúc |
+| LGA3 | ParseLog | hex sai / dòng ST | false | không nhận nhầm |
+| LGA4 | LogCompare | gửi ABCD, mốc 10, nhận idx 10–13 = ABCD | `LOG: khớp 4/4` | payload đúng |
+| LGA5 | LogCompare | idx 12 nhận 0x58 | `LOG: lệch tại byte 2: gửi 0x43 nhận 0x58` | chỉ byte lệch đầu tiên |
+| LGA6 | LogCompare | thêm idx 9 và 14 | `LOG: khớp 4/4 (ngoài vùng đã gửi: 2)` | byte trước mốc Xoá / sau byte cuối đã gửi |
+| LGA7 | LogCompare | không có byte | `LOG: không có byte để so` | |

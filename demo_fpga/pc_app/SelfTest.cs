@@ -25,7 +25,7 @@ static class SelfTest
     public static bool Run(out string text)
     {
         report.Clear(); failed = 0;
-        StatCases(); CfgCases(); BuildCases(); PcFrameCases(); BaudCases(); IerCases(); LatchCases(); ParseCases(); CommandCases(); SimCases(); EchoCases();
+        StatCases(); CfgCases(); BuildCases(); PcFrameCases(); BaudCases(); IerCases(); LatchCases(); ParseCases(); CommandCases(); SimCases(); EchoCases(); StageCases(); LogCases();
         report.AppendLine(failed == 0 ? "TỔNG: PASS" : "TỔNG: FAIL " + failed + " ca");
         text = report.ToString();
         return failed == 0;
@@ -77,6 +77,16 @@ static class SelfTest
         Check("B2", IpStatus.BaudRate(0x200E) == 110619, "0x200E -> " + IpStatus.BaudRate(0x200E));
         Check("B3", IpStatus.BaudRate(0x0001) == 1562500, "0x0001 -> " + IpStatus.BaudRate(0x0001));
         Check("B4", IpStatus.BaudRate(0x9000) == null, "0x9000 (div_int = 0) phải không hợp lệ");
+
+        // Ô baud tự nhập: "0x…" = giá trị thanh ghi BAUD; số thập phân = tốc độ baud (app đổi ra BAUD).
+        string err;
+        Check("B5", IpStatus.ParseBaudInput("0x500D", out err) == 0x500D && err == null, "0x500D -> thanh ghi 0x500D");
+        Check("B6", IpStatus.ParseBaudInput(" 117371 ", out err) == 0x500D && err == null, "117371 baud -> 213 chu kỳ = 0x500D");
+        Check("B7", IpStatus.ParseBaudInput("", out err) == null && err == null, "ô trống -> null, không lỗi (dùng cột chuẩn)");
+        Check("B8", IpStatus.ParseBaudInput("abc", out err) == null && err != null, "abc -> báo lỗi");
+        Check("B9", IpStatus.ParseBaudInput("0x9000", out err) == 0x9000 && err == null, "0x9000 vẫn cho ghi (để thử E5, IP tự từ chối)");
+        Check("B10", IpStatus.ParseBaudInput("100", out err) == null && err != null, "100 baud -> báo lỗi (div_int > 4095)");
+        Check("B11", IpStatus.ParseBaudInput("0x1FFFF", out err) == null && err != null, "0x1FFFF -> báo lỗi (quá 16 bit)");
     }
 
     // Đèn lỗi giữ đến khi bấm Xoá: cờ lỗi trong IP bị xoá ngay khi Nios đọc RXDATA nên dễ bị bỏ lỡ.
@@ -131,6 +141,29 @@ static class SelfTest
         Check("T3", IpStatus.CharTimeUs(0x03, 0x9000) == null, "div_int = 0 -> null");
     }
 
+    // Chặng 1 (IP→CPU) / chặng 2 (CPU→PC): sum= và tspi= từ STM32 + báo cáo chênh lệch từ mốc Xoá.
+    // Dùng mã SG vì K1–K4 đã là ca lệnh.
+    static void StageCases()
+    {
+        string error;
+        const string Base = "ST stat=03 rx=41 cfg=03 baud=900D ier=4 pin=1000 b6=00 n=1/1/0/0/0/0";
+        var a = IpStatus.ParseStatus(Base + " tspi=18 sum=83", out error);
+        Check("SG1", a != null && a.Sum == 0x83 && a.Tspi == 0x18, "sum=83 tspi=18 (hex)" + (error == null ? "" : ": " + error));
+        var f = IpStatus.ParseStatus(Base + " tspi=18 sum=FFFFFFFF", out error);
+        Check("SG2", f != null && f.Sum.HasValue && (uint)f.Sum.Value == 0xFFFFFFFF, "sum=FFFFFFFF giữ đủ 32 bit" + (error == null ? "" : ": " + error));
+        var o = IpStatus.ParseStatus(Base, out error);
+        Check("SG3", o != null && o.Sum == null && o.Tspi == null, "firmware cũ: Sum/Tspi = null");
+        Same("SG4", IpStatus.StageReport(400, 0x1234, 400, 0x1234, 400, 400), "IP→CPU: 400/400 (100 %) | CPU→PC: 400/400");
+        Same("SG5", IpStatus.StageReport(400, 0x1234, 380, 0x1000, 380, 380), "IP→CPU: 380/400 (mất 20) | CPU→PC: 380/380");
+        Same("SG6", IpStatus.StageReport(400, 0x1234, 400, 0x1234, 400, 390), "IP→CPU: 400/400 (100 %) | CPU→PC: 390/400 (mất 10)");
+        Same("SG7", IpStatus.StageReport(400, 0x1234, 400, 0x1000, 400, 400), "IP→CPU: 400/400 (sai nội dung) | CPU→PC: 400/400");
+        // SG8-SG10: ghép chữ từ dòng ST + mốc Xoá (n=45 hex = 69, mốc 65); sum lệch mod 2^32 (mốc FFFFFFFE, gửi 4 byte tổng 0x10 -> sum hiện 0x0E).
+        var st = IpStatus.ParseStatus("ST stat=03 rx=41 cfg=03 baud=900D ier=4 pin=1000 b6=00 n=45/45/0/0/0/0 tspi=18 sum=E", out error);
+        Same("SG8", IpStatus.StageText(st, 4, 0x10, 65, unchecked((int)0xFFFFFFFE), 65, 4), "IP→CPU: 4/4 (100 %) | CPU→PC: 4/4 | tspi 24 µs");
+        Same("SG9", IpStatus.StageText(o, 4, 0x10, 0, 0, 0, 4), "Chặng: — (dòng ST không có sum=, firmware cũ)");
+        Same("SG10", IpStatus.StageText(null, 4, 0x10, 0, 0, 0, 4), "Chặng: — (chưa có dòng ST)");
+    }
+
     static void CommandCases()
     {
         Same("K1", IpStatus.CfgCommand(0x1B), "CFG 1B");
@@ -167,4 +200,23 @@ static class SelfTest
     }
 
     static byte[] Bytes(string s) { return Encoding.ASCII.GetBytes(s); }
+
+    // Lệnh LOG: dòng "LG <idx> <hex>" / "LG END <n>" (hex) và so payload CPU nhận với byte app đã gửi từ mốc Xoá.
+    static void LogCases()
+    {
+        int idx, end; byte[] data;
+        bool ok = IpStatus.ParseLog("LG 2C 48656C", out idx, out data, out end);
+        Check("LGA1", ok && idx == 0x2C && end == -1 && data.Length == 3 && data[0] == 0x48 && data[2] == 0x6C, "dòng dữ liệu: idx 2C, 3 byte");
+        ok = IpStatus.ParseLog("LG END 12C", out idx, out data, out end);
+        Check("LGA2", ok && end == 0x12C && data == null, "dòng kết thúc: n = 12C");
+        Check("LGA3", !IpStatus.ParseLog("LG 2C 4865Z", out idx, out data, out end) && !IpStatus.ParseLog("ST stat=01", out idx, out data, out end), "hex sai / không phải LG -> false");
+        var sentB = new byte[] { 0x41, 0x42, 0x43, 0x44 };
+        var got = new SortedDictionary<int, byte> { { 10, 0x41 }, { 11, 0x42 }, { 12, 0x43 }, { 13, 0x44 } };
+        Same("LGA4", IpStatus.LogCompare(sentB, 10, got), "LOG: khớp 4/4");
+        got[12] = 0x58;
+        Same("LGA5", IpStatus.LogCompare(sentB, 10, got), "LOG: lệch tại byte 2: gửi 0x43 nhận 0x58");
+        got[12] = 0x43; got[9] = 0x00; got[14] = 0x00;
+        Same("LGA6", IpStatus.LogCompare(sentB, 10, got), "LOG: khớp 4/4 (ngoài vùng đã gửi: 2)");
+        Same("LGA7", IpStatus.LogCompare(sentB, 10, new SortedDictionary<int, byte>()), "LOG: không có byte để so");
+    }
 }

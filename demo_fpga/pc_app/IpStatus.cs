@@ -17,6 +17,9 @@ sealed class StatusLine
     public int? Tmax;            // vòng lặp firmware lâu nhất (µs) -> vượt 1 ký tự là CPU không kịp
     public int? Drop;            // byte echo bỏ vì hàng đợi đầy -> chuỗi quá dài, không phải lỗi IP
     public int? Tslow;           // vòng có lệnh PC hoặc việc chậm lâu nhất (µs): chỉ chạy khi RX yên, chỉ để tham khảo
+    // STM32 SPI master (bản Nios cũ không gửi -> null):
+    public int? Sum;             // tổng byte IP→CPU, uint32 mod 2^32 lưu trong int (đọc bằng (uint)); so với tổng PC gửi để biết chặng 1 mất / sai
+    public int? Tspi;            // thời gian 1 khung SPI lâu nhất (µs)
     public bool Pslverr { get { return (B6 & 1) != 0; } }   // B6 bit 0
     public bool CmdErr  { get { return (B6 & 2) != 0; } }   // B6 bit 1
 }
@@ -83,6 +86,24 @@ static class IpStatus
     }
 
     // Ngược của BaudRate: chu kỳ/bit = round(pclk / baud) = 16*div_int + div_frac.
+    // Ô Baud tự nhập: "0x…" = giá trị thanh ghi BAUD (ghi thẳng, kể cả div_int = 0 để thử lỗi E5);
+    // số thập phân = tốc độ baud, đổi bằng BaudValue. Trống -> null, không lỗi (app dùng cột chuẩn).
+    public static int? ParseBaudInput(string text, out string error)
+    {
+        error = null;
+        string t = (text ?? "").Trim();
+        if (t.Length == 0) return null;
+        int v;
+        if (t.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
+            if (int.TryParse(t.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out v) && v <= 0xFFFF) return v;
+            error = "BAUD hex phải trong 0x0000–0xFFFF"; return null;
+        }
+        // div_int 12 bit: 16..65535 chu kỳ/bit -> baud từ ~382 tới pclk/16.
+        if (int.TryParse(t, NumberStyles.None, CultureInfo.InvariantCulture, out v) && v >= 382 && v <= (int)(Pclk / 16)) return BaudValue(v);
+        error = "Nhập số baud 382–" + (int)(Pclk / 16) + " hoặc thanh ghi dạng 0x500D"; return null;
+    }
+
     public static int BaudValue(int baudRate)
     {
         int cycles = (int)Math.Round(Pclk / baudRate);
@@ -126,7 +147,8 @@ static class IpStatus
                 Pins = Need(map, "pin"),
                 Counters = Need(map, "n").Split('/').Select(x => int.Parse(x, NumberStyles.HexNumber, CultureInfo.InvariantCulture)).ToArray(),   // hex: firmware không chia 10
                 Hold = map.ContainsKey("hold") && map["hold"] == "1",  // tuỳ chọn: firmware cũ không có
-                Mis = Opt(map, "mis"), Tmax = Opt(map, "tmax"), Drop = Opt(map, "drop"), Tslow = Opt(map, "tslow")
+                Mis = Opt(map, "mis"), Tmax = Opt(map, "tmax"), Drop = Opt(map, "drop"), Tslow = Opt(map, "tslow"),
+                Sum = Opt(map, "sum"), Tspi = Opt(map, "tspi")   // FFFFFFFF vẫn parse được (thành -1, cùng bit)
             };
             if (s.Pins.Length != 4 || s.Pins.Any(c => c != '0' && c != '1'))
                 throw new FormatException("pin phải là 4 ký tự 0/1");
@@ -149,6 +171,58 @@ static class IpStatus
         if (!map.TryGetValue(key, out t)) return null;
         if (!int.TryParse(t, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out v)) throw new FormatException(key + " không phải số");
         return v;
+    }
+
+    // Báo cáo 2 chặng từ chênh lệch kể từ mốc Xoá: chặng 1 IP→CPU (đếm + tổng byte), chặng 2 CPU→PC (đếm echo).
+    // Dòng LOG từ firmware: "LG <idx> <hex>" (idx = số thứ tự tuyệt đối của byte đầu dòng) hoặc "LG END <n>".
+    // Trả false nếu không phải dòng LG hợp lệ; dòng dữ liệu cho end = -1, dòng END cho data = null.
+    public static bool ParseLog(string line, out int idx, out byte[] data, out int end)
+    {
+        idx = -1; data = null; end = -1;
+        var p = (line ?? "").Trim().Split(' ');
+        if (p.Length != 3 || p[0] != "LG") return false;
+        if (p[1] == "END") return int.TryParse(p[2], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out end);
+        if (!int.TryParse(p[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out idx) || p[2].Length % 2 != 0) { idx = -1; return false; }
+        var d = new byte[p[2].Length / 2];
+        for (int i = 0; i < d.Length; i++)
+            if (!byte.TryParse(p[2].Substring(2 * i, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out d[i])) { idx = -1; return false; }
+        data = d; return true;
+    }
+
+    // So byte CPU nhận (theo số thứ tự tuyệt đối) với byte app gửi từ mốc Xoá: byte gửi thứ k ứng với số thứ tự baseRx + k.
+    // Chỉ báo chỗ lệch đầu tiên: sau một byte mất, mọi byte sau đều lệch hàng nên liệt kê hết không giúp gì.
+    public static string LogCompare(IList<byte> sent, int baseRx, IDictionary<int, byte> got)
+    {
+        int same = 0, outside = 0;
+        foreach (var kv in got.OrderBy(k => k.Key))
+        {
+            int k = kv.Key - baseRx;
+            if (k < 0 || k >= sent.Count) { outside++; continue; }
+            if (kv.Value != sent[k])
+                return "LOG: lệch tại byte " + k + ": gửi 0x" + sent[k].ToString("X2") + " nhận 0x" + kv.Value.ToString("X2");
+            same++;
+        }
+        if (same == 0 && outside == 0) return "LOG: không có byte để so";
+        return "LOG: khớp " + same + "/" + same + (outside > 0 ? " (ngoài vùng đã gửi: " + outside + ")" : "");
+    }
+
+    // Cùng số mà khác tổng = byte sai nội dung, không phải mất.
+    public static string StageReport(int sent, uint sentSum, int rxDelta, uint sumDelta, int echoSent, int echoGot)
+    {
+        string s1 = rxDelta != sent ? rxDelta + "/" + sent + " (mất " + (sent - rxDelta) + ")"
+                  : sumDelta != sentSum ? rxDelta + "/" + sent + " (sai nội dung)"
+                  : sent + "/" + sent + " (100 %)";
+        string s2 = echoGot + "/" + echoSent + (echoGot < echoSent ? " (mất " + (echoSent - echoGot) + ")" : "");
+        return "IP→CPU: " + s1 + " | CPU→PC: " + s2;
+    }
+
+    // Chữ cho khung Chẩn đoán: dòng ST gần nhất trừ mốc lúc bấm Xoá. Hiệu sum tính bằng uint để tràn 32 bit vẫn đúng.
+    public static string StageText(StatusLine s, int sent, uint sentSum, int baseRx, int baseSum, int baseEcho, int echoGot)
+    {
+        if (s == null) return "Chặng: — (chưa có dòng ST)";
+        if (s.Sum == null || s.Counters == null || s.Counters.Length < 2) return "Chặng: — (dòng ST không có sum=, firmware cũ)";
+        string r = StageReport(sent, sentSum, s.Counters[0] - baseRx, unchecked((uint)s.Sum.Value - (uint)baseSum), s.Counters[1] - baseEcho, echoGot);
+        return s.Tspi.HasValue ? r + " | tspi " + s.Tspi + " µs" : r;
     }
 
     // Thời gian 1 ký tự (µs) theo CFG và BAUD của IP: ngân sách để so với tmax. null khi BAUD không hợp lệ.

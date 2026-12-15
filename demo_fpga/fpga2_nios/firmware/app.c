@@ -8,8 +8,10 @@
 #include <string.h>
 
 /* Hàng đợi echo: byte nhận rồi, chờ TX rảnh để gửi lại. Echo luôn chậm hơn nhận (IP không có FIFO phát:
- * giữa 2 byte phát có >= 2 khung SPI), nên chuỗi dài làm hàng đợi dài dần; 512 byte đủ cho chuỗi ~2000 byte ở 115200 (mock). */
-#define QSIZE        512
+ * giữa 2 byte phát có >= 2 khung SPI), nên chuỗi dài làm hàng đợi dài dần. 8192 byte (nửa SRAM còn lại của STM32F103, 20 KB)
+ * đủ cho chuỗi ~8000 byte lúc echo bị hoãn; dài hơn thì bỏ echo và đếm drop. */
+#define QSIZE        8192
+#define T_MARGIN_US  5      /* biên của ngân sách echo: 3 khung SPI + 5 µs phải <= 1 ký tự */
 #define T_NET_MS     50     /* lưới STAT: đọc STAT để bù khi dây trạng thái chập chờn */
 #define T_SLOW_MS    5      /* việc chậm (dòng ST, LED/HEX, đổi cấu hình) tối đa mỗi 5 ms khi RX yên */
 #define T_QUIET_MS   2      /* việc chậm chờ đường RX yên 2 ms: vẽ LED/HEX, ghép dòng ST vẫn tốn vài chục µs */
@@ -32,8 +34,12 @@ static struct {
     uint32_t n[6];
     uint8_t rx_count;                             /* số byte nhận trên HEX, KEY0 xoá */
     uint8_t q[QSIZE]; int qh, qn;
+    uint8_t log[256];                             /* 256 byte nhận gần nhất, cho lệnh LOG (xem payload không qua echo) */
+    int log_on; uint32_t log_pos, log_end;        /* LOG đang in: byte tuyệt đối kế tiếp, và N_RX lúc nhận lệnh */
+    uint32_t tspi, sum;                      /* 1 lần đọc/ghi IP lâu nhất (chu kỳ); tổng mọi byte RXDATA đã đọc (mod 2^32) */
     uint32_t mis, drop, tmax, tslow;              /* dây lệch STAT; echo bỏ vì đầy; vòng nhanh / vòng chậm lâu nhất (chu kỳ) */
     uint32_t last_net, last_slow, last_rx;
+    int echo_inline;                              /* 1: echo ngay trong vòng nhận; 0: chỉ echo khi RX yên */
     uint32_t spi_err_until, tx_since, cfg_since, last_disp;
     int tx_waiting;
     int cfg_pending, want_cfg_on, want_baud_on; uint32_t want_cfg, want_baud;
@@ -88,8 +94,37 @@ static void note_b6(uint8_t b6)
     s.b6 = b6;
     if (b6) { s.n[N_PSLVERR]++; s.spi_err_until = hal_ms() + T_SPIERR_MS; s.dirty = 1; }
 }
-static uint32_t rd(int idx) { uint32_t v; note_b6(ip_read(idx, &v)); return v; }
-static void wr(int idx, uint32_t v) { note_b6(ip_write(idx, v)); }
+/* Đo thời gian 1 khung SPI (max): cho biết SPI thật chạy bao lâu, tách khỏi thời gian vòng lặp. */
+static void note_tspi(uint32_t t0)
+{
+    uint32_t dt = hal_cycles() - t0;
+    if (dt > s.tspi) s.tspi = dt;
+}
+static uint32_t rd(int idx)
+{
+    uint32_t v, t0 = hal_cycles();
+    note_b6(ip_read(idx, &v)); note_tspi(t0);
+    return v;
+}
+static void wr(int idx, uint32_t v)
+{
+    uint32_t t0 = hal_cycles();
+    note_b6(ip_write(idx, v)); note_tspi(t0);
+}
+
+/* Thời gian 1 ký tự (µs) theo CFG/BAUD, pclk 25 MHz: số bit × (16·div_int + div_frac) / 25. Có phép chia: chỉ gọi lúc chậm. */
+static uint32_t char_time_us(uint32_t cfg, uint32_t baud)
+{
+    uint32_t nbits = 1 + (5 + (cfg & 3)) + ((cfg >> 3) & 1) + ((cfg & 4) ? 2 : 1);   /* start + data + parity + stop */
+    return nbits * (16 * (baud & 0xFFF) + (baud >> 12)) / 25;
+}
+
+/* Echo trong vòng nhận cần 3 khung SPI (RXDATA, TXDATA, CTRL) gọn trong 1 ký tự, nếu không byte sau đè byte trước (overrun).
+ * Không đủ ngân sách thì hoãn echo đến lúc RX yên. tspi lấy từ phép đo thật nên SPI chậm cũng tự được tính. */
+static void update_budget(void)
+{
+    s.echo_inline = 3 * hal_cycles_to_us(s.tspi) + T_MARGIN_US <= char_time_us(s.cfg, s.baud);
+}
 
 /* Đọc lại cấu hình sau khi ghi: IP có thể từ chối (E4, E5) mà không báo gì khác ngoài pslverr. */
 static void read_config(void)
@@ -97,13 +132,15 @@ static void read_config(void)
     s.cfg = rd(REG_CFG) & 0x7F;
     s.baud = rd(REG_BAUD) & 0xFFFF;
     s.ier = rd(REG_IER) & 7;
+    update_budget();                              /* đổi BAUD/CFG là đổi độ dài ký tự: tính lại ngay */
 }
 
 /* Trả 1 nếu đã đưa được dòng ST vào hàng đợi. Không đủ chỗ: giữ dirty, lần sau gửi bản mới nhất. */
 static int print_st(uint32_t pins)
 {
-    /* Mọi số đều hex (app PC đọc hex). Thứ tự trường giữ như cũ: "ST stat= rx= cfg= baud= ier= pin= b6= n=a/b/c/d/e/f hold= mis= tmax= drop=". */
-    char buf[160], *p = buf;
+    /* Mọi số đều hex (app PC đọc hex). Thứ tự trường giữ như cũ: "ST stat= rx= cfg= baud= ier= pin= b6= n=a/b/c/d/e/f hold= mis= tmax= drop= tslow= tspi= sum=". */
+    /* Tệ nhất: 8 chữ số hex cho 6 bộ đếm n + mis/tmax/drop/tslow/tspi/sum, tổng ~202 byte kể cả "\n\0". */
+    char buf[208], *p = buf;
     p = put_str(p, "ST stat="); p = put_hex(p, s.stat, 2);
     p = put_str(p, " rx=");     p = put_hex(p, s.rx, 2);
     p = put_str(p, " cfg=");    p = put_hex(p, s.cfg, 2);
@@ -120,6 +157,8 @@ static int print_st(uint32_t pins)
     p = put_str(p, " tmax=");   p = put_hex(p, hal_cycles_to_us(s.tmax), 1);   /* phép chia duy nhất, chỉ khi in */
     p = put_str(p, " drop=");   p = put_hex(p, s.drop, 1);
     p = put_str(p, " tslow=");  p = put_hex(p, hal_cycles_to_us(s.tslow), 1);
+    p = put_str(p, " tspi=");   p = put_hex(p, hal_cycles_to_us(s.tspi), 1);
+    p = put_str(p, " sum=");    p = put_hex(p, s.sum, 1);
     *p++ = '\n'; *p = 0;
     return out_put(buf);
 }
@@ -154,7 +193,10 @@ static uint32_t ctl_flags(uint32_t now, uint32_t pins, uint32_t *stat, int *stat
     *stat = rd(REG_STAT) & 0xFF; *stat_ok = 1;
     s.stat = *stat;
     uint32_t from_stat = (*stat & STAT_TX_DONE ? PIN_TX_DONE : 0) | (*stat & STAT_RX_DONE ? PIN_RX_DONE : 0);
-    if ((from_stat ^ pins) & (PIN_TX_DONE | PIN_RX_DONE)) { s.mis++; s.dirty = 1; }
+    /* STAT đọc sau dây ~1 khung SPI: cờ có thể đổi trong khoảng đó. Lấy mẫu dây lần nữa ngay sau STAT;
+     * chỉ khi CẢ HAI mẫu đều lệch STAT mới là dây hỏng (cờ đổi giữa chừng thì một mẫu sẽ khớp). */
+    uint32_t pins2 = hal_gpio_in(), m = PIN_TX_DONE | PIN_RX_DONE;
+    if ((from_stat ^ pins) & (from_stat ^ pins2) & m) { s.mis++; s.dirty = 1; }
     return pins | from_stat;
 }
 
@@ -168,6 +210,8 @@ static int service_rx(uint32_t now, uint32_t flags, uint32_t stat, int stat_ok)
     if (!stat_ok) stat = (hal_gpio_in() & (PIN_IRQ | PIN_PARITY_ERR)) ? rd(REG_STAT) & 0xFF : STAT_RX_DONE;
     s.stat = stat;
     s.rx = rd(REG_RXDATA) & 0xFF;
+    s.sum += s.rx;                                    /* app PC so với số byte nó gửi: tách mất ở chặng IP hay chặng USB */
+    s.log[s.n[N_RX] & 0xFF] = (uint8_t)s.rx;     /* & 0xFF: vòng 256, không phép chia trong vòng nhanh */
     s.n[N_RX]++; s.rx_count++; s.last_rx = now;
     if (s.stat & STAT_PARITY_ERR) s.n[N_PARITY]++;
     if (s.stat & STAT_FRAME_ERR)  s.n[N_FRAME]++;
@@ -189,6 +233,7 @@ static void service_tx(uint32_t now, uint32_t pins)
     else if (!s.tx_waiting) { s.tx_waiting = 1; s.tx_since = now; }
     else if (s.tx_waiting == 1 && now - s.tx_since > T_FAULT_MS) { s.tx_waiting = 2; ev("TX cho qua 2 s (cts_n = 1?)"); }
 
+    if (!s.echo_inline && now - s.last_rx < T_QUIET_MS) return;   /* hết ngân sách: không để echo chen vào lúc đang nhận */
     if (s.qn == 0 || !(pins & PIN_TX_DONE)) return;
     wr(REG_TXDATA, s.q[s.qh]);
     wr(REG_CTRL, CTRL_START_TX);
@@ -222,6 +267,27 @@ static int parse_hex(const char *p, uint32_t max, uint32_t *out)
     *out = (uint32_t)v; return 1;
 }
 
+/* In dần các dòng LOG trong việc chậm: mỗi dòng 32 byte "LG <idx> <hex>", cuối cùng "LG END <n>".
+ * out_put từ chối khi hàng đợi chữ đầy thì dừng, lần việc chậm sau in tiếp: không mất dòng, không đứng chờ JTAG.
+ * shortcut: byte mới tới trong lúc in có thể đè ô chưa in (vòng 256); chạy LOG khi PC đã ngừng gửi. */
+static void service_log(void)
+{
+    while (s.log_on) {
+        char buf[96], *p;
+        if (s.log_pos >= s.log_end) {
+            p = put_hex(put_str(buf, "LG END "), s.log_end, 1); *p++ = '\n'; *p = 0;
+            if (out_put(buf)) s.log_on = 0;
+            return;
+        }
+        uint32_t n = s.log_end - s.log_pos < 32 ? s.log_end - s.log_pos : 32;
+        p = put_hex(put_str(buf, "LG "), s.log_pos, 1); *p++ = ' ';
+        for (uint32_t i = 0; i < n; i++) p = put_hex(p, s.log[(s.log_pos + i) & 0xFF], 2);
+        *p++ = '\n'; *p = 0;
+        if (!out_put(buf)) return;
+        s.log_pos += n;
+    }
+}
+
 static void handle_command(const char *c, uint32_t now)
 {
     uint32_t v;
@@ -231,6 +297,7 @@ static void handle_command(const char *c, uint32_t now)
     else if (!strcmp(c, "ECHO 0") || !strcmp(c, "ECHO 1"))             { s.echo = c[5] == '1'; s.dirty = 1; return; }
     else if (!strcmp(c, "HOLD 0") || !strcmp(c, "HOLD 1"))             { s.hold_cmd = c[5] == '1'; s.dirty = 1; return; }
     /* DUMP không đọc RXDATA: đọc RXDATA sẽ xoá cờ rx mà người dùng đang muốn xem. */
+    else if (!strcmp(c, "LOG"))                                         { s.log_end = s.n[N_RX]; s.log_pos = s.log_end > 256 ? s.log_end - 256 : 0; s.log_on = 1; return; }
     else if (!strcmp(c, "DUMP"))                                        { read_config(); s.stat = rd(REG_STAT) & 0xFF; s.dirty = 1; return; }
     else { ev("lenh khong hieu"); return; }
     if (!s.cfg_pending) { s.cfg_pending = 1; s.cfg_since = now; }      /* CFG / BAUD: để FSM ghi khi rảnh */
@@ -300,9 +367,11 @@ void app_step(void)
         busy = 1;
         s.last_slow = now;
         service_config(now, flags);
+        update_budget();                         /* tspi có thể đã lớn thêm kể từ lần đọc cấu hình */
         service_display(now, pins);
         if (hold_on() != s.hold_last) { s.hold_last = hold_on(); s.dirty = 1; }   /* gạt SW2: báo app */
         if (s.dirty && print_st(hal_gpio_in())) s.dirty = 0;
+        service_log();
     }
     service_out();
     uint32_t dt = hal_cycles() - t0;             /* chu kỳ; đổi ra µs lúc in, để vòng lặp không có phép chia */

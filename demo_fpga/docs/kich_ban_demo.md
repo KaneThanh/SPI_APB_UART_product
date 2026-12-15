@@ -205,23 +205,42 @@ IP 8N1:  start  d0..d7     STOP?  <- đọc thấy 0  => frame_err
 - Xong: KEY3 board 2 để xoá fault.
 - [ ] Đạt
 
-### KB11. Truyền liên tục (giới hạn hệ thống)
-- **Mục đích:** bên PC gửi sát nhau, IP + Nios có nhận kịp không.
+### KB11. Truyền liên tục nhiều dữ liệu (giới hạn hệ thống)
+- **Mục đích:** PC gửi một chuỗi dài sát nhau (không nghỉ giữa các byte) ở các mức baud; đo IP + Nios nhận kịp bao nhiêu, có và không có bắt tay RTS/CTS.
 - **Chuỗi dùng (200 ký tự):**
   `UART IP demo on two DE2-115 boards. Board 1 runs the APB UART IP, board 2 runs a Nios V that reads it over SPI. This line is sent in one burst to check the receiver keeps up without any overrun!`
-- **Làm (lặp từng baud 9600 → 115200, cả hai bên cùng baud):**
-  1. KEY3 board 2 (đếm về 0), bấm **Xoá** trên app.
-  2. Dán chuỗi, bấm **Gửi** một lần.
-  3. Bấm **DUMP**. So `nhận` của Nios với số byte PC gửi (khớp + sai + chờ trên dòng Echo).
-- **Đạt khi (dự kiến, ghi trước):**
+- **Mỗi lần đo (mọi bước dưới đây):**
+  1. **KEY3 board 2** (đếm về 0). KEY3 đưa IP về 115200, nên làm bước này **trước** khi đổi baud. Bấm **Xoá** trên app.
+  2. Đổi baud **cả hai bên**: khung IP chọn Baud chuẩn → **Ghi lên FPGA**; rồi **Ngắt COM → Giống FPGA → Kết nối COM**. Kiểm HEX board 2 hiện đúng baud.
+  3. Dán chuỗi, bấm **Gửi** một lần. Chờ 2 s, bấm **DUMP**.
+  4. Ghi: `nhận` (Nios) / 200, `overrun`, `tmax`, dòng Echo (khớp / sai / chờ). Nhìn board 2 **LEDR7** (overrun) và **LEDR13** (irq).
+- **Giới hạn tính trước (ghi trước khi đo):** mỗi byte cần **3 khung SPI = 67,2 µs** + CPU Nios (đo 15/12: vòng nhận ~90–120 µs). Byte tới nhanh hơn thế thì bị đè (overrun: IP giữ byte cũ, bỏ byte mới).
 
-| Baud | 1 ký tự | Dự kiến |
+#### Phần A — không bắt tay (ô "Bắt tay RTS/CTS" bỏ tick, "PC RTS" tick)
+
+| Baud | 1 ký tự (8N1) | Dự kiến nhận / 200 | Ghi chú |
+|---|---|---|---|
+| 9600 – 57600 | 1042 – 174 µs | 200 / 200, overrun 0 | đối chứng: Nios dư thời gian |
+| **115200** | 86,8 µs | ~197 / 200 (đo 15/12: mất ~1,3 %) | sát giới hạn |
+| **230400** | 43,4 µs | ~95 / 200 (≈ 1 byte mỗi 2) | ước lượng |
+| **460800** | 21,7 µs | ~50 / 200 | ước lượng |
+| **921600** | 10,9 µs | ~25 / 200, hoặc rác | 1 khung SPI (22,4 µs) đã dài hơn 1 ký tự; trên 230400 chip RS-232 (ZT3232 + cáp) có thể làm hỏng cả ký tự đơn |
+
+- **Đạt khi:** số nhận ≈ bảng (±20 %), **overrun > 0 ở mọi mức ≥ 115200**, `mis = 0`. Đây là phép đo giới hạn, không phải "phải nhận đủ".
+- **Nếu ra rác** (ký tự lạ, frame_err tăng) ở 460800/921600 mà gõ **từng phím** cũng sai → giới hạn chip RS-232, không phải overrun; ghi lại riêng.
+
+#### Phần B — có bắt tay RTS/CTS (Ngắt COM → tick "Bắt tay RTS/CTS" → Kết nối COM)
+
+Lặp đúng các mức của phần A.
+
+| Baud | Dự kiến với cáp CH340 + driver 3.5.2019.1 | Dự kiến nếu cáp tôn trọng CTS (FTDI) |
 |---|---|---|
-| 9600 – 57600 | 1042 – 174 µs | nhận 200/200, overrun 0, Echo khớp 200 |
-| 115200 | 86,8 µs | **chưa đạt**: đo 15/12 mất ~1,3 % (5/372) do vòng nhận ~ sát 86,8 µs; chuỗi ngắn ~30 ký tự thì đủ |
+| 115200 → 921600 | **giống phần A** (cùng số nhận, cùng overrun) | nhận 200 / 200, overrun 0, chỉ chậm hơn |
 
-- **Đọc khi mất byte:** `mis > 0` → dây; `tmax` > 1 ký tự → Nios không kịp (overrun phải tăng tương ứng); `drop > 0` → hàng đợi echo đầy (chuỗi rất dài).
-- [ ] Đạt (≤ 57600)   - [ ] Đạt (115200)
+- **Vì sao giống phần A:** đo 15/12 (`cts_check.ps1`): CTS tắt tới đúng PC (`CtsHolding = False`) nhưng driver CH340 3.5.2019.1 **vẫn phát** (`BytesToWrite = 0`). Driver 4.0 thì không mở được cổng với chip này.
+- **Thấy trong lúc gửi:** board 1 **LEDR1 (rts_n)** chớp — IP vẫn báo đầy đúng spec; dòng "PC CTS" trên app có thể chớp "off".
+- **Đạt khi:** phía IP đúng spec (rts_n lên khi đầy); kết quả nhận ghi lại để so với phần A.
+- [ ] A đo xong   - [ ] B đo xong
 
 ### KB12. Reset lẻ một board
 - **Mục đích:** thấy vì sao phải reset đúng thứ tự (reset không đồng bộ).

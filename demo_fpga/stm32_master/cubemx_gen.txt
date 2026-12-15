@@ -1,0 +1,3 @@
+config load "E:/LAB EDABK/APB UART/demo_fpga/stm32_master/stm32_master.ioc"
+project generate
+exit

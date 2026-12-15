@@ -116,7 +116,7 @@ Phía **nhận** vẫn phải không overrun; echo đủ chỉ khi hàng đợi 
 
 | ID | Kích thích | Kỳ vọng | Nguồn |
 |---|---|---|---|
-| R6 | 115200, 4000 byte liên tục (vượt sức chứa hàng đợi 512) | Không overrun; `n=4000/…`; `drop>0`; firmware không treo | giới hạn không FIFO phát |
+| R6 | 115200, 9000 byte liên tục (nhiều hơn hàng đợi 8192, nhưng echo ngay trong vòng nhận nên hàng đợi không đầy) | Không overrun; `n=2328/…`; `drop=0` đọc được từ dòng ST (không có trường drop thì FAIL); firmware không treo | giới hạn không FIFO phát |
 
 ## Bổ sung 4 (14/12 khuya, Nhật duyệt): bỏ phép chia khỏi vòng lặp
 
@@ -131,8 +131,8 @@ Nios V/m build `-march=rv32i`: không có lệnh nhân/chia, mỗi `/` `%` (tr�
 |---|---|---|
 | X1 | 12 byte | `n=C/C/0/0/0/0` |
 | X2 | `BAUD C0A2` rồi `BAUD 900D` | HEX `96` rồi `1152` |
-| X3 | `DUMP` | đuôi dòng `mis=0 tmax=<hex> drop=0\n` |
-| R1b, R6, S1 | như cũ | số đọc theo hex (`n=C8`, `n=FA0`) |
+| X3 | `DUMP` | đuôi dòng `mis=0 tmax=<hex> drop=0 tslow=<hex> tspi=<hex> sum=0\n` |
+| R1b, R6, S1 | như cũ | số đọc theo hex (`n=C8`, `n=2328`) |
 
 ## Bổ sung 5 (15/12, sau thử board): overrun không được đếm, tách tmax/tslow
 
@@ -144,4 +144,21 @@ Nguyên nhân: firmware quyết định đọc STAT theo dây irq **đọc ở �
 |---|---|---|
 | Q4 | Có byte `A` chờ; byte `B` tới ngay sau lần đọc dây đầu vòng | overrun được đếm: `n=1/1/0/0/1/0` |
 | X4 | Hai lệnh `DUMP` (mỗi lệnh 4 khung = 89,6 µs) | `tslow` ≥ 89 µs; `tmax` (vòng nhanh) < 87 µs |
-| X3 | `DUMP` | đuôi dòng `mis= tmax= drop= tslow=` rồi xuống dòng |
+| X3 | `DUMP` | đuôi dòng `mis= tmax= drop= tslow= tspi= sum=` rồi xuống dòng |
+| MS1 | Khung 24,9 µs; gửi `A` rồi `B` | `sum=83` (0x41 + 0x42) |
+| MS2 | như MS1 | `tspi=18` (24 µs, 1 khung SPI) |
+| MS3 | `boot` lại | `sum=0` |
+
+## Bổ sung 6 (15/12): cổng echo theo ngân sách thời gian, QSIZE 8192
+
+`echo_inline = 3 × tspi_us + 5 ≤ char_us` (char_us = nbits × (16·div_int + div_frac) / 25), tính lại trong `read_config` và mỗi lần chạy việc chậm.
+Không đủ ngân sách: `service_tx` không echo khi `now − last_rx < T_QUIET_MS` (chờ RX yên).
+
+| ID | Kích thích | Kỳ vọng |
+|---|---|---|
+| BG1 | 115200 8N1, khung 24,9 µs, CPU 2 µs; stream 400 byte | `overrun_count == 0`, `nsent == 400`, đúng thứ tự |
+| BG2 | `BAUD D006`, khung 24,9 µs, CPU 2 µs; stream 400 byte ở 230400 | khi byte cuối vào IP: overrun 0, `nsent == 0`; sau 50 ms: `nsent == 400` đúng thứ tự, ST `n=190/190/` |
+| BG3 | như BG2, stream 8200 byte | `overrun_count == 0`, `drop=8` (hàng đợi 8192) |
+| BG4 | 115200, khung 22,4 µs, CPU 0 | echo ngay: `nsent > 0` trước khi stream xong, không overrun |
+| BG5 | 115200, khung 30 µs (3×30+5 > 86) | lúc stream `nsent == 0`, overrun 0; sau 50 ms `nsent == 200` |
+| BG6 | khung 24,9 µs, boot 115200 rồi `BAUD D006`, stream 200 byte ở 230400 | `overrun_count == 0` (ngân sách tính lại sau đổi BAUD) |

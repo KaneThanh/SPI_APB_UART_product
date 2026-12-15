@@ -26,12 +26,12 @@ set_instance_parameter_value onchip_ram initMemContent false ;# .elf nạp qua J
 
 add_instance jtag_uart_0 altera_avalon_jtag_uart
 
-# ---------- SPI master tới FPGA1: mode 0, 8 bit, MSB trước, 2,5 MHz = pclk/10, mức tối đa spec cho phép ----------
+# ---------- SPI master tới FPGA1: mode 0, 28 bit (khung 56 bit = 2 từ, xem firmware/spi28.h), MSB trước, 2,5 MHz = pclk/10, mức tối đa spec cho phép ----------
 # 50 MHz / 20 = đúng 2,5 MHz -> khung 56 bit 22,4 µs. (Bản cũ 2 MHz ra thật 1,923 MHz: khung 29,1 µs, 3 khung > 1 ký tự 115200.)
 add_instance spi_0 altera_avalon_spi
 set_instance_parameter_value spi_0 masterSPI true
 set_instance_parameter_value spi_0 numberOfSlaves 1
-set_instance_parameter_value spi_0 dataWidth 8
+set_instance_parameter_value spi_0 dataWidth 28
 set_instance_parameter_value spi_0 lsbOrderedFirst false
 set_instance_parameter_value spi_0 clockPolarity 0
 set_instance_parameter_value spi_0 clockPhase 0

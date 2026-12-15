@@ -2,11 +2,13 @@
 // Kênh dữ liệu: COM (RS-232) <-> FPGA1 (IP UART).  Kênh trạng thái: juart-terminal (JTAG UART) <-> Nios V trên FPGA2.
 // Phần terminal theo app UartConsole.cs của nhóm; phần mới là khung "Trạng thái IP" và EchoChecker.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.IO.Ports;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Text;
 using System.Windows.Forms;
 
@@ -39,7 +41,7 @@ public sealed class UartDemoApp : Form
     // ---------- Kênh trạng thái (JTAG UART) ----------
     const string DefaultJuart = @"D:\APP\Quartus\24.1std\quartus\bin64\juart-terminal.exe";
     readonly TextBox juartPath = new TextBox { Width = 250, Text = DefaultJuart };
-    readonly Button jtag = new Button { Text = "Kết nối Nios", AutoSize = true };
+    readonly Button jtag = new Button { Text = "Kết nối CPU", AutoSize = true };
     readonly Label[] statLeds = IpStatus.StatBits.Select(Led).ToArray();
     readonly Label[] pinLeds = new[] { "tx_done", "rx_done", "parity_err", "irq" }.Select(Led).ToArray();
     readonly Label regs = new Label { AutoSize = true, Font = new Font("Consolas", 11), Text = "Chưa có dòng ST nào" };
@@ -48,14 +50,24 @@ public sealed class UartDemoApp : Form
     readonly ComboBox fpgaParity = Box(new[] { "None", "Odd", "Even" }, "None", 70);
     readonly ComboBox fpgaStop = Box(new[] { "1", "2" }, "1", 50);
     readonly ComboBox fpgaBaud = Box(new[] { "9600", "19200", "38400", "57600", "115200", "230400", "460800", "921600" }, "115200", 85);
+    // Cột 2: baud tự nhập (số baud hoặc thanh ghi 0x…), để thử dung sai / lỗi E5 ngay trên app. Có chữ thì ưu tiên ô này.
+    readonly TextBox fpgaBaudCustom = new TextBox { Width = 80 };
     readonly Label fpgaPreview = new Label { AutoSize = true, ForeColor = Color.DimGray };
-    readonly CheckBox echoOn = new CheckBox { Text = "Nios echo", Checked = true, AutoSize = true };
+    readonly CheckBox echoOn = new CheckBox { Text = "CPU echo", Checked = true, AutoSize = true };
     // HOLD: Nios ngừng đọc RXDATA để IP đầy rồi báo overrun (demo). Cũng bật được bằng SW2 board 2.
     readonly CheckBox holdOn = new CheckBox { Text = "Tạm dừng đọc (HOLD)", AutoSize = true };
     readonly Label holdLabel = new Label { AutoSize = true, Text = "HOLD: —" };
     // Chẩn đoán khi mất byte: dây (mis), CPU (tmax), hàng đợi echo (drop). Đỏ = nguyên nhân nằm ở đó.
     readonly Label diagLabel = new Label { AutoSize = true, Text = "Chẩn đoán: —", Font = new Font("Consolas", 10) };
     Process juart;
+    // Kênh trạng thái qua COM (USB CDC của Blue Pill): thay juart-terminal khi ô đường dẫn là "COMn".
+    SerialPort statusPort; string statusBuf = "";
+    // Chặng mất byte: PC đếm gửi/nhận, mốc lấy từ dòng ST lúc bấm Xoá (xem StageText).
+    int sent, echoGot, baseRx, baseSum, baseEcho; uint sentSum; StatusLine lastStat;
+    // LOG: byte app gửi từ mốc Xoá (tối đa 64 KB) và byte CPU báo đã nhận, theo số thứ tự tuyệt đối.
+    readonly List<byte> sentBytes = new List<byte>();
+    readonly SortedDictionary<int, byte> logGot = new SortedDictionary<int, byte>();
+    readonly Label stageLabel = new Label { AutoSize = true, Text = "Chặng: —", Font = new Font("Consolas", 10) };
 
     readonly Timer timer = new Timer { Interval = 40 };
 
@@ -98,7 +110,7 @@ public sealed class UartDemoApp : Form
         Controls.Add(BuildLayout());
         WireEvents();
         FindPorts();
-        Append(events, "Kênh dữ liệu: COM tới FPGA1. Kênh trạng thái: juart-terminal tới Nios V (FPGA2).");
+        Append(events, "Kênh dữ liệu: COM tới FPGA1. Kênh trạng thái: juart-terminal tới CPU Nios V (FPGA2).");
     }
 
     // Bố cục: trái = terminal COM (như app cũ), phải = khung trạng thái IP; dưới = log sự kiện.
@@ -129,23 +141,27 @@ public sealed class UartDemoApp : Form
         right.Controls.Add(Row(pinLeds));
         right.Controls.Add(regs);
         right.Controls.Add(new Label { Text = "Cấu hình IP trên FPGA", AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
-        var apply = new Button { Text = "Ghi lên FPGA", AutoSize = true }; var dump = new Button { Text = "Đọc lại (DUMP)", AutoSize = true };
+        var apply = new Button { Text = "Ghi lên FPGA", AutoSize = true }; var dump = new Button { Text = "Đọc lại (DUMP)", AutoSize = true }; var logBtn = new Button { Text = "Đọc LOG", AutoSize = true };
         foreach (var box in new[] { fpgaBits, fpgaParity, fpgaStop, fpgaBaud }) box.SelectedIndexChanged += (s, e) => UpdatePreview();
         apply.Click += (s, e) => ApplyFpgaConfig();
         dump.Click += (s, e) => SendNios(IpStatus.DumpCommand);
+        logBtn.Click += (s, e) => { logGot.Clear(); SendNios("LOG"); };   // xem đúng byte CPU nhận, không qua echo
         echoOn.CheckedChanged += (s, e) => SendNios(IpStatus.EchoCommand(echoOn.Checked));
         holdOn.CheckedChanged += (s, e) => SendNios(IpStatus.HoldCommand(holdOn.Checked));
         right.Controls.Add(Row(new Label { Text = "Data", AutoSize = true }, fpgaBits, new Label { Text = "Parity", AutoSize = true }, fpgaParity,
                                new Label { Text = "Stop", AutoSize = true }, fpgaStop));
-        right.Controls.Add(Row(new Label { Text = "Baud", AutoSize = true }, fpgaBaud, apply));
+        right.Controls.Add(Row(new Label { Text = "Baud chuẩn", AutoSize = true }, fpgaBaud,
+                               new Label { Text = "hoặc tự nhập", AutoSize = true }, fpgaBaudCustom, apply));
+        fpgaBaudCustom.TextChanged += (s, e) => UpdatePreview();
         right.Controls.Add(fpgaPreview);
-        right.Controls.Add(Row(echoOn, holdOn, dump));
+        right.Controls.Add(Row(echoOn, holdOn, dump, logBtn));
         right.Controls.Add(holdLabel);
         right.Controls.Add(diagLabel);
+        right.Controls.Add(stageLabel);
         UpdatePreview();
 
         root.Controls.Add(left, 0, 0); root.Controls.Add(right, 1, 0);
-        var ev = Group("Sự kiện / dòng thô từ Nios", events); root.Controls.Add(ev, 0, 1); root.SetColumnSpan(ev, 2);
+        var ev = Group("Sự kiện / dòng thô từ CPU", events); root.Controls.Add(ev, 0, 1); root.SetColumnSpan(ev, 2);
         return root;
     }
     // Hàng ngang không giới hạn rộng (Row giới hạn 470 px cho khung phải).
@@ -161,7 +177,7 @@ public sealed class UartDemoApp : Form
         sameAsFpga.Click += (s, e) => CopyFpgaFrame();
         send.Click += (s, e) => Transmit();
         clearLog.Click += (s, e) => { tx.Clear(); rx.Clear(); events.Clear(); echo.Reset(); echoLabel.Text = "Echo: " + echo.Summary();
-            latchedErrors = 0; foreach (var i in new[] { 2, 6, 7 }) SetLed(statLeds[i], false, true); };
+            ResetStages(); latchedErrors = 0; foreach (var i in new[] { 2, 6, 7 }) SetLed(statLeds[i], false, true); };
         entry.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Transmit(); } };
         pcRts.CheckedChanged += (s, e) => { if (serial != null && !pcFlow.Checked) serial.Rts = pcRts.Checked; };
         jtag.Click += (s, e) => ToggleJuart();
@@ -206,13 +222,14 @@ public sealed class UartDemoApp : Form
                 echo.Reset(); connect.Text = "Ngắt COM"; LockPcFrame(true);
                 Append(events, "SIM mở: TCP " + SimTcpPort + " " + baud.Text + " " + f + (pcFlow.Checked ? " | bắt tay RTS/CTS" : " | không bắt tay"));
             }
-            catch (Exception e) { Append(events, "Không nối được board_sim (bấm Kết nối Nios trước): " + e.Message); }
+            catch (Exception e) { Append(events, "Không nối được board_sim (bấm Kết nối CPU trước): " + e.Message); }
             return;
         }
         var p = new SerialPort(port.Text, int.Parse(baud.Text),
             pcParity.Text == "Even" ? Parity.Even : pcParity.Text == "Odd" ? Parity.Odd : Parity.None,
             bits, stop == 2 ? StopBits.Two : StopBits.One);
         // Có bắt tay: driver giữ RTS, không được ghi RtsEnable. Không bắt tay: RTS theo ô tick.
+        // Lưu ý: driver CH340 3.5.2019.1 bỏ qua CTS (đo 15/12) — bắt tay chỉ có tác dụng với driver hỗ trợ.
         p.Handshake = pcFlow.Checked ? Handshake.RequestToSend : Handshake.None;
         if (!pcFlow.Checked) p.RtsEnable = pcRts.Checked;
         p.ReadTimeout = 100; p.WriteTimeout = 1000;
@@ -243,7 +260,7 @@ public sealed class UartDemoApp : Form
     {
         if (serial == null || entry.Text.Length == 0) return;
         byte[] data = Encoding.ASCII.GetBytes(entry.Text);
-        try { serial.Write(data); echo.Sent(data); Append(tx, Show(data)); entry.Clear(); }
+        try { serial.Write(data); echo.Sent(data); sent += data.Length; foreach (byte b in data) { sentSum += b; if (sentBytes.Count < 65536) sentBytes.Add(b); } ShowStage(); Append(tx, Show(data)); entry.Clear(); }
         catch (Exception e) { Append(events, "TX lỗi: " + e.Message); }
     }
     // Đọc COM theo nhịp timer (40 ms) để không cần luồng riêng.
@@ -253,7 +270,7 @@ public sealed class UartDemoApp : Form
         try
         {
             var got = serial.ReadAvailable();
-            if (got.Length > 0) { echo.Received(got); Append(rx, Show(got)); }
+            if (got.Length > 0) { echo.Received(got); echoGot += got.Length; ShowStage(); Append(rx, Show(got)); }
             echoLabel.Text = "Echo: " + echo.Summary();
             // Qua mạch MAX3232 mức bị đảo: rts_n = 0 (IP còn chỗ) -> CTS asserted trên PC.
             ctsLabel.Text = "PC CTS (<- rts_n IP): " + (serial.Cts ? "asserted = IP sẵn sàng" : "off = IP đầy / rx_dis");
@@ -271,7 +288,8 @@ public sealed class UartDemoApp : Form
     // Chạy juart-terminal ẩn, đọc stdout từng dòng. Nios in dòng "ST ..." mỗi khi trạng thái đổi.
     void ToggleJuart()
     {
-        if (juart != null) { StopJuart(); return; }
+        if (juart != null || statusPort != null) { StopJuart(); return; }
+        if (Regex.IsMatch(juartPath.Text.Trim(), @"^COM\d+$")) { OpenStatusCom(juartPath.Text.Trim()); return; }
         if (!File.Exists(juartPath.Text)) { Append(events, "Không thấy " + juartPath.Text); return; }
         var p = new Process { StartInfo = new ProcessStartInfo(juartPath.Text)
         {
@@ -280,46 +298,98 @@ public sealed class UartDemoApp : Form
         }, EnableRaisingEvents = true };
         p.OutputDataReceived += (s, e) => { if (e.Data != null) BeginInvoke((Action)(() => OnNiosLine(e.Data))); };
         p.ErrorDataReceived += (s, e) => { if (e.Data != null) BeginInvoke((Action)(() => Append(events, "juart: " + e.Data))); };
-        p.Exited += (s, e) => BeginInvoke((Action)(() => { Append(events, "juart-terminal đã thoát"); juart = null; jtag.Text = "Kết nối Nios"; }));
-        try { p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine(); juart = p; jtag.Text = "Ngắt Nios"; SendNios(IpStatus.DumpCommand); }
+        p.Exited += (s, e) => BeginInvoke((Action)(() => { Append(events, "juart-terminal đã thoát"); juart = null; jtag.Text = "Kết nối CPU"; }));
+        try { p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine(); juart = p; jtag.Text = "Ngắt CPU"; SendNios(IpStatus.DumpCommand); }
         catch (Exception e) { Append(events, "Không chạy được juart-terminal: " + e.Message); }
     }
     void StopJuart()
     {
+        if (statusPort != null) { try { statusPort.Dispose(); } catch { } statusPort = null; jtag.Text = "Kết nối CPU"; }
         if (juart == null) return;
         try { if (!juart.HasExited) juart.Kill(); } catch { }
-        juart = null; jtag.Text = "Kết nối Nios";
+        juart = null; jtag.Text = "Kết nối CPU";
+    }
+    // USB CDC bỏ qua baud. DataReceived chạy trên luồng phụ: gom byte vào statusBuf, tách theo \n rồi BeginInvoke như handler juart.
+    void OpenStatusCom(string name)
+    {
+        var p = new SerialPort(name, 115200) { NewLine = "\n", WriteTimeout = 1000 };
+        p.DataReceived += (s, e) =>
+        {
+            string chunk;
+            try { chunk = p.ReadExisting(); } catch { return; }
+            var lines = new System.Collections.Generic.List<string>();
+            lock (p)
+            {
+                statusBuf += chunk; int i;
+                while ((i = statusBuf.IndexOf('\n')) >= 0) { lines.Add(statusBuf.Substring(0, i).TrimEnd('\r')); statusBuf = statusBuf.Substring(i + 1); }
+            }
+            foreach (var l in lines) { var line = l; BeginInvoke((Action)(() => OnNiosLine(line))); }
+        };
+        try { p.Open(); statusBuf = ""; statusPort = p; jtag.Text = "Ngắt CPU"; SendNios(IpStatus.DumpCommand); }
+        catch (Exception e) { p.Dispose(); Append(events, "Lỗi mở COM trạng thái " + name + ": " + e.Message); }
     }
     // Giá trị sẽ ghi, tính từ các ô chọn. Hiện trước để người xem thấy CFG/BAUD hex trước khi bấm ghi.
     int SelectedCfg()  { return IpStatus.BuildCfg(int.Parse(fpgaBits.Text), fpgaParity.Text[0], int.Parse(fpgaStop.Text)); }
-    int SelectedBaud() { return IpStatus.BaudValue(int.Parse(fpgaBaud.Text)); }
+    // Ô tự nhập có chữ thì dùng nó (null + error nếu sai), trống thì dùng cột chuẩn.
+    int? SelectedBaud(out string error)
+    {
+        int? custom = IpStatus.ParseBaudInput(fpgaBaudCustom.Text, out error);
+        if (custom != null || error != null) return custom;
+        return IpStatus.BaudValue(int.Parse(fpgaBaud.Text));
+    }
     void UpdatePreview()
     {
-        int cfg = SelectedCfg(), baud = SelectedBaud();
-        fpgaPreview.Text = "Sẽ ghi: CFG = 0x" + cfg.ToString("X2") + " (" + IpStatus.DecodeCfg(cfg) + "), BAUD = 0x" + baud.ToString("X4") +
-                           " (thực tế " + IpStatus.BaudRate(baud) + " baud)";
+        string err;
+        int cfg = SelectedCfg(); int? b = SelectedBaud(out err);
+        if (b == null) { fpgaPreview.Text = "Ô tự nhập sai: " + err; fpgaPreview.ForeColor = Color.IndianRed; return; }
+        int baud = b.Value; int? rate = IpStatus.BaudRate(baud);
+        fpgaPreview.ForeColor = Color.DimGray;
+        fpgaPreview.Text ="Sẽ ghi: CFG = 0x" + cfg.ToString("X2") + " (" + IpStatus.DecodeCfg(cfg) + "), BAUD = 0x" + baud.ToString("X4") +
+                           " (thực tế " + (rate.HasValue ? rate + " baud, lệch " + ((rate.Value / 115200.0 - 1) * 100).ToString("+0.0;-0.0") + " % so với 115200" : "div_int = 0, IP sẽ từ chối (E5)") + ")";
     }
     // Ghi BAUD trước rồi CFG. IP từ chối khi đang phát/nhận (lỗi E4): app thấy qua b6 và ô CFG/BAUD không đổi.
     void ApplyFpgaConfig()
     {
-        SendNios(IpStatus.BaudCommand(SelectedBaud()));
+        string err; int? baud = SelectedBaud(out err);
+        if (baud == null) { Append(events, "Không ghi: ô Baud tự nhập sai (" + err + ")"); return; }
+        SendNios(IpStatus.BaudCommand(baud.Value));
         SendNios(IpStatus.CfgCommand(SelectedCfg()));
         Append(events, "Nhớ chỉnh khung và baud bên PC giống vậy, nếu không byte nhận sẽ sai.");
     }
 
     void SendNios(string command)
     {
-        if (juart == null) { Append(events, "Chưa kết nối Nios, bỏ lệnh: " + command); return; }
-        juart.StandardInput.WriteLine(command); juart.StandardInput.Flush(); Append(events, "-> Nios: " + command);
+        if (juart == null && statusPort == null) { Append(events, "Chưa kết nối CPU, bỏ lệnh: " + command); return; }
+        try
+        {
+            if (statusPort != null) statusPort.Write(command + "\n");
+            else { juart.StandardInput.WriteLine(command); juart.StandardInput.Flush(); }
+        }
+        catch (Exception e) { Append(events, "Gửi lệnh lỗi: " + e.Message); return; } Append(events, "-> CPU: " + command);
     }
 
     void OnNiosLine(string line)
     {
+        int idx, end; byte[] data;
+        if (IpStatus.ParseLog(line, out idx, out data, out end))
+        {
+            if (data != null) { for (int i = 0; i < data.Length; i++) logGot[idx + i] = data[i]; Append(events, "CPU: " + line); return; }
+            var r = IpStatus.LogCompare(sentBytes, baseRx, logGot); Append(events, r + " (CPU đã nhận tổng " + end + " byte)"); stageLabel.Text = r; return;
+        }
         string error;
         var s = IpStatus.ParseStatus(line, out error);
-        if (s == null) { Append(events, (error != null ? "Dòng ST hỏng (" + error + "): " : "Nios: ") + line); return; }
-        ShowStatus(s);
+        if (s == null) { Append(events, (error != null ? "Dòng ST hỏng (" + error + "): " : "CPU: ") + line); return; }
+        lastStat = s; ShowStatus(s);
     }
+    // Xoá: số PC đếm về 0, mốc = giá trị board đang báo (board không xoá bộ đếm của nó).
+    void ResetStages()
+    {
+        sent = 0; sentSum = 0; echoGot = 0; sentBytes.Clear(); logGot.Clear();
+        var c = lastStat != null && lastStat.Counters != null && lastStat.Counters.Length > 1 ? lastStat.Counters : new[] { 0, 0 };
+        baseRx = c[0]; baseEcho = c[1]; baseSum = lastStat != null && lastStat.Sum.HasValue ? lastStat.Sum.Value : 0;
+        ShowStage();
+    }
+    void ShowStage() { stageLabel.Text = IpStatus.StageText(lastStat, sent, sentSum, baseRx, baseSum, baseEcho, echoGot); }
 
     // Cập nhật đèn và chữ. Cờ lỗi (parity_err, frame_err, overrun) sáng đỏ, cờ thường sáng xanh.
     void ShowStatus(StatusLine s)
@@ -342,10 +412,10 @@ public sealed class UartDemoApp : Form
             " | parity " + s.Counters.ElementAtOrDefault(2) + " | frame " + s.Counters.ElementAtOrDefault(3) +
             " | overrun " + s.Counters.ElementAtOrDefault(4) + " | pslverr " + s.Counters.ElementAtOrDefault(5);
         // Hold báo từ Nios = lệnh HOLD hoặc SW2, nên có thể bật dù ô tick trên app đang tắt.
-        holdLabel.Text = s.Hold ? "HOLD: ĐANG BẬT (Nios không đọc byte — gửi thêm sẽ overrun)" : "HOLD: tắt";
+        holdLabel.Text = s.Hold ? "HOLD: ĐANG BẬT (CPU không đọc byte — gửi thêm sẽ overrun)" : "HOLD: tắt";
         holdLabel.ForeColor = s.Hold ? Color.IndianRed : Color.Black;
         if (s.Pslverr || s.CmdErr) Append(events, "Lệnh SPI bị IP từ chối: " + Brief(s));
-        ShowDiag(s);
+        ShowDiag(s); ShowStage();
     }
 
     // tmax so với 1 ký tự ở cấu hình hiện tại: vòng lặp dài hơn thì byte kế có thể đè byte chưa đọc (overrun).
@@ -357,10 +427,12 @@ public sealed class UartDemoApp : Form
         diagLabel.Text =
             "Dây  mis  = " + s.Mis + (misBad ? "   ← dây trạng thái chập chờn" : "   (tốt)") + "\n" +
             "CPU  tmax = " + s.Tmax + " µs / 1 ký tự " + (budget.HasValue ? budget.Value.ToString("0.0") : "?") + " µs" +
-            (cpuBad ? "   ← Nios không kịp" : "   (kịp)") + "\n" +
+            (cpuBad ? "   ← CPU không kịp" : "   (kịp)") + "\n" +
             "Echo drop = " + s.Drop + (dropBad ? "   ← chuỗi quá dài, hàng đợi đầy" : "   (đủ)") +
             (s.Tslow.HasValue ? "\nVòng chậm tslow = " + s.Tslow + " µs   (chỉ chạy khi RX yên, không gây mất byte)" : "");
-        diagLabel.ForeColor = misBad || cpuBad || dropBad ? Color.IndianRed : Color.SeaGreen;
+        // Đỏ theo overrun thật (Counters[4] > 0), không theo tmax: tmax > 1 ký tự chỉ là nguy cơ, chưa mất byte.
+        bool overrun = s.Counters.ElementAtOrDefault(4) > 0;
+        diagLabel.ForeColor = misBad || overrun || dropBad ? Color.IndianRed : Color.SeaGreen;
     }
     static string Brief(StatusLine s) { return "b6=0x" + s.B6.ToString("X2") + " stat=0x" + s.Stat.ToString("X2"); }
 
