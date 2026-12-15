@@ -25,9 +25,11 @@
   "CTS_SINK_CLUSTERING_MAX_DIAMETER": 80,
   "//": "v3.0: same CTS, hold margin and excluded cells as src/config.json.",
   "CTS_ROOT_BUFFER": "sky130_fd_sc_hd__clkbuf_2",
+  "//": "v4.0: same clock buffer list and synthesis strategy as src/config.json.",
+  "CTS_CLK_BUFFERS": ["sky130_fd_sc_hd__clkbuf_4", "sky130_fd_sc_hd__clkbuf_2"],
   "EXTRA_EXCLUDED_CELLS": ["sky130_fd_sc_hd__buf_1", "sky130_fd_sc_hd__clkbuf_1", "sky130_fd_sc_hd__a2111oi_1"],
   "//": "SDC: LibreLane default base.sdc, same values as constraints/apb_uart.sdc.",
-  "SYNTH_STRATEGY": "AREA 0",
+  "SYNTH_STRATEGY": "AREA 2",
 
   "//": "Die sized from cell area; 92 signal pins need enough perimeter.",
   "FP_SIZING": "relative",

@@ -239,13 +239,13 @@ Các khóa thay đổi trong cấu hình wrapper (APB dùng cùng giá trị):
 
 | Nội dung | Wrapper | APB |
 |---|---|---|
-| GDS | [tt_um_hust_apb_uart.gds](../../runs/wokwi/final/gds/tt_um_hust_apb_uart.gds) | [apb_uart.gds](../../flow_sta_layout/librelane_apb_uart/runs/RUN_2026-12-14_09-00-11/final/gds/apb_uart.gds) |
-| LibreLane metrics | [metrics.json](../../runs/wokwi/final/metrics.json) | [metrics.json](../../flow_sta_layout/librelane_apb_uart/runs/RUN_2026-12-14_09-00-11/final/metrics.json) |
-| Bảng signoff | [metrics.md](../../flow_sta_layout/out/tt_um_hust_apb_uart/metrics.md) | [metrics.md](../../flow_sta_layout/out/apb_uart/metrics.md) |
-| Vi phạm SS/Max RC | [drv.rpt](../../flow_sta_layout/out/tt_um_hust_apb_uart/sta/post_ss_max/drv.rpt) | [drv.rpt](../../flow_sta_layout/out/apb_uart/sta/post_ss_max/drv.rpt) |
+| GDS | [tt_um_hust_apb_uart.gds](../../runs/wokwi_v3.0/final/gds/tt_um_hust_apb_uart.gds) | [apb_uart.gds](../../flow_sta_layout/librelane_apb_uart/runs/RUN_2026-12-14_09-00-11/final/gds/apb_uart.gds) |
+| LibreLane metrics | [metrics.json](../../runs/wokwi_v3.0/final/metrics.json) | [metrics.json](../../flow_sta_layout/librelane_apb_uart/runs/RUN_2026-12-14_09-00-11/final/metrics.json) |
+| Bảng signoff | [metrics.md](../../runs/v3.0-signoff/tt_um_hust_apb_uart/metrics.md) | [metrics.md](../../runs/v3.0-signoff/apb_uart/metrics.md) |
+| Vi phạm SS/Max RC | [drv.rpt](../../runs/v3.0-signoff/tt_um_hust_apb_uart/sta/post_ss_max/drv.rpt) | [drv.rpt](../../runs/v3.0-signoff/apb_uart/sta/post_ss_max/drv.rpt) |
 | Log v3.0 | [Layout](../../runs/v3.0-logs/tt_um_hust_apb_uart-layout.log) · [Signoff](../../runs/v3.0-logs/tt_um_hust_apb_uart-signoff.log) | [Layout](../../runs/v3.0-logs/apb_uart-layout.log) · [Signoff](../../runs/v3.0-logs/apb_uart-signoff.log) |
 
-Các link trỏ tới file cục bộ do flow tạo và Git bỏ qua. Tiny Tapeout ghi Git HEAD `b9c2f01` trong `final/commit_id.json`. Commit này chứa RTL v2.0, trùng với `src/*.v` đã dùng. Các thay đổi cấu hình v3.0 còn ở cây làm việc. Hai SHA-256 sau nhận diện GDS của đúng lượt v3.0:
+Các link trỏ tới file cục bộ do flow tạo và Git bỏ qua. Khi chạy layout v4.0, layout wrapper v3.0 được sao lưu sang `runs/wokwi_v3.0` và kết quả signoff sang `runs/v3.0-signoff`. Các link ở trên đã trỏ tới hai thư mục này. Tiny Tapeout ghi Git HEAD `b9c2f01` trong `final/commit_id.json`. Commit này chứa RTL v2.0, trùng với `src/*.v` đã dùng. Các thay đổi cấu hình v3.0 còn ở cây làm việc. Hai SHA-256 sau nhận diện GDS của đúng lượt v3.0:
 
 ```text
 b2523b7791dc8fe97f8cd02819a532da32b1ef0d3ed13f3e35d69c1d56370a6c  tt_um_hust_apb_uart.gds
