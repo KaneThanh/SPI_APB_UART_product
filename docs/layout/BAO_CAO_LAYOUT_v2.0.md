@@ -20,7 +20,7 @@ Trên cùng tile Tiny Tapeout 1×1, wrapper cuối giảm **742,0 µm² diện t
 
 Top `tt_um_hust_apb_uart` nhận lệnh SPI qua bridge `spi2apb` và là thiết kế trên tile Tiny Tapeout. Top `apb_uart` đưa giao diện APB trực tiếp ra ngoài và có floorplan riêng. Cả hai dùng chung `apb_uart_core`. Báo cáo dùng v2.0 cho phiên bản RTL và v2.0–v2.3 cho các lượt triển khai vật lý của cùng RTL.
 
-Bản v2.0 áp dụng cả ba thay đổi trong [kế hoạch PPA 2](../../plans/optimization-plan-2.md) trên nền `v1.0` (`fc44791`). Các phép thử RTL và synthesis độc lập được thực hiện ngày 13/12/2026. Các lượt sửa layout kế tiếp dùng cùng mã RTL.
+Bản v2.0 áp dụng cả ba thay đổi trong [kế hoạch PPA 2](../plans/optimization-plan-2.md) trên nền `v1.0` (`fc44791`). Các phép thử RTL và synthesis độc lập được thực hiện ngày 13/12/2026. Các lượt sửa layout kế tiếp dùng cùng mã RTL.
 
 - [spi2apb](../../src/spi2apb.v) dùng chung 16 bit thấp và tách nửa cao của hai chiều. Bridge vẫn chuyển đủ 32 bit. Khi flatten wrapper, công cụ loại hai nửa cao vì UART đọc ra 0 và bỏ qua ghi ở các bit 31–16. Số flip-flop (FF) của wrapper giảm từ 181 xuống 165.
 - [uart_regs](../../src/uart_regs.v) chọn cờ bằng 0 theo từng strobe cho hai phần nguyên của BAUD. E5 xét bit 11–0 sau khi ghép. Byte cao vẫn cập nhật cả phần lẻ.

@@ -26,7 +26,7 @@ Chia tải clock đưa fanout gốc từ 16 xuống 2. Tăng khả năng lái c�
 | [uart_regs.v](../../src/uart_regs.v) | Chọn kết quả kiểm tra zero cho từng phần của `BAUD.DIV_INT` theo byte strobe. Mỗi byte có tín hiệu cho phép ghi riêng. | Lỗi E5 vẫn xét giá trị ghép sau khi áp dụng strobe. Byte cao cập nhật cả phần lẻ của BAUD. |
 | [baud_gen.v](../../src/baud_gen.v) | So sánh bộ đếm song song với `div_int` và `div_int - 1`, sau đó chọn theo carry của bộ tích lũy phần lẻ. | TX và RX giữ pha riêng. Một bit vẫn dài `16 × div_int + div_frac` chu kỳ clock. |
 
-Đã cập nhật [script so sánh PPA](../../flow_sta_layout/ppa/run.sh) để lấy baseline cố định từ `git archive fc44791` và dùng RTL hiện tại cho cả ba thay đổi hoặc một tập con. [Kế hoạch PPA 2](../../plans/optimization-plan-2.md) ghi giả thuyết và các phép thử trước layout.
+Đã cập nhật [script so sánh PPA](../../flow_sta_layout/ppa/run.sh) để lấy baseline cố định từ `git archive fc44791` và dùng RTL hiện tại cho cả ba thay đổi hoặc một tập con. [Kế hoạch PPA 2](../plans/optimization-plan-2.md) ghi giả thuyết và các phép thử trước layout.
 
 Đã chạy `make all` cho cả hai top trong Nix, gồm lint, synthesis, STA trước layout và EQY sau synthesis. Verilator `-Wall` có 0 cảnh báo. Diện tích cell ở synthesis độc lập là **9 696,80 µm²** cho wrapper và **8 421,83 µm²** cho APB. Hold slack ở FF trước CTS là −0,0207 ns ở cả hai top. Sau route, CTS và timing repair đưa hold slack lên dương.
 

@@ -2,11 +2,11 @@
 
 **Ưu tiên thử hai phương án sau layout.** Nếu mục tiêu chính là giảm công suất, thử riêng thay đổi ở `spi2apb`. Nếu cần giảm diện tích cell để dành chỗ cho buffer và đi dây, thử kết hợp `spi2apb`, `uart_regs` và `baud_gen`. Cả hai phương án giữ chu kỳ 40 ns và kích thước tile Tiny Tapeout 1×1.
 
-Các thay đổi nằm trong [bộ thử nghiệm PPA](../flow_sta_layout/ppa/). Bản đối chứng là `v1.0` (`fc44791`). RTL trong `src/` tích hợp cả ba thay đổi. Xem [kết quả sau layout v2.0](../docs/layout/BAO_CAO_LAYOUT_v2.0.md).
+Các thay đổi nằm trong [bộ thử nghiệm PPA](../../flow_sta_layout/ppa/). Bản đối chứng là `v1.0` (`fc44791`). RTL trong `src/` tích hợp cả ba thay đổi. Xem [kết quả sau layout v2.0](../layout/BAO_CAO_LAYOUT_v2.0.md).
 
 ## 1. Cơ sở chọn phương án
 
-Đối chứng là commit `30bc7f2`. Commit `4accd75` có cùng RTL, script tổng hợp và SDC. Dùng Yosys 0.62, OpenSTA 2.7.0 và Sky130 HD theo [cấu hình của dự án](../flow_sta_layout/README.md). Bảng dưới đây là kết quả **trước layout** của `tt_um_hust_apb_uart`. Diện tích và công suất dùng TT 25 °C, 1,80 V. Setup dùng SS 100 °C, 1,60 V.
+Đối chứng là commit `30bc7f2`. Commit `4accd75` có cùng RTL, script tổng hợp và SDC. Dùng Yosys 0.62, OpenSTA 2.7.0 và Sky130 HD theo [cấu hình của dự án](../../flow_sta_layout/README.md). Bảng dưới đây là kết quả **trước layout** của `tt_um_hust_apb_uart`. Diện tích và công suất dùng TT 25 °C, 1,80 V. Setup dùng SS 100 °C, 1,60 V.
 
 | Phương án | Diện tích cell (µm²) | Công suất ước tính (µW) | Số FF | Setup slack (ns) |
 |---|---:|---:|---:|---:|
@@ -22,15 +22,15 @@ Phương án kết hợp giảm **9,27% diện tích cell** và **8,30% công su
 
 ### 2.1. Tách nửa cao của thanh ghi dịch SPI
 
-[Patch spi2apb](../flow_sta_layout/ppa/spi2apb.patch) giữ một thanh ghi 16 bit dùng chung cho lệnh và nửa thấp của dữ liệu. Nửa cao dùng hai thanh ghi riêng cho chiều đọc và ghi. Khi đọc, MISO gửi nửa cao ở các cạnh xuống 16–31 rồi gửi nửa thấp ở các cạnh 32–47.
+[Patch spi2apb](../../flow_sta_layout/ppa/spi2apb.patch) giữ một thanh ghi 16 bit dùng chung cho lệnh và nửa thấp của dữ liệu. Nửa cao dùng hai thanh ghi riêng cho chiều đọc và ghi. Khi đọc, MISO gửi nửa cao ở các cạnh xuống 16–31 rồi gửi nửa thấp ở các cạnh 32–47.
 
 Bridge độc lập vẫn truyền đủ 32 bit. Trong wrapper, UART luôn trả 0 ở `prdata[31:16]` và bỏ qua `pwdata[31:16]`. Khi tổng hợp toàn bộ wrapper, Yosys loại được cả hai thanh ghi nửa cao. Do đó phần lưu dữ liệu SPI thực tế giảm từ 32 xuống 16 FF. Lợi ích này phụ thuộc vào bản đồ thanh ghi của UART.
 
-Giữ nguyên khung 56 bit, hai tầng đồng bộ, thời điểm đọc sau cạnh lên thứ 8 và ghi sau cạnh lên thứ 48. Theo mục 13.3 của [đặc tả](../docs/specs/APB_UART_Specification.md), hủy trước cạnh 48 phải chặn ghi. Nếu lệnh đọc RXDATA đã thực hiện, hủy khung vẫn phải giữ hiệu ứng xóa cờ.
+Giữ nguyên khung 56 bit, hai tầng đồng bộ, thời điểm đọc sau cạnh lên thứ 8 và ghi sau cạnh lên thứ 48. Theo mục 13.3 của [đặc tả](../specs/APB_UART_Specification.md), hủy trước cạnh 48 phải chặn ghi. Nếu lệnh đọc RXDATA đã thực hiện, hủy khung vẫn phải giữ hiệu ứng xóa cờ.
 
 ### 2.2. Kiểm tra E5 theo từng byte của BAUD
 
-[Patch uart_regs](../flow_sta_layout/ppa/uart_regs.patch) kiểm tra riêng hai phần của `div_int`. Với mỗi phần, tính trước cờ bằng 0 cho dữ liệu cũ và dữ liệu mới rồi dùng strobe chọn cờ tương ứng.
+[Patch uart_regs](../../flow_sta_layout/ppa/uart_regs.patch) kiểm tra riêng hai phần của `div_int`. Với mỗi phần, tính trước cờ bằng 0 cho dữ liệu cũ và dữ liệu mới rồi dùng strobe chọn cờ tương ứng.
 
 | Strobe | Các bit kiểm tra E5 | Các bit cập nhật khi ghi hợp lệ |
 |---|---|---|
@@ -41,7 +41,7 @@ E5 chỉ xảy ra khi ghi BAUD và cả hai phần nguyên sau khi ghép đều 
 
 ### 2.3. So sánh song song trong bộ tạo tick
 
-[Patch baud_gen](../flow_sta_layout/ppa/baud_gen.patch) tính đồng thời hai kết quả so sánh rồi chọn theo bit nhớ của phép cộng phần lẻ.
+[Patch baud_gen](../../flow_sta_layout/ppa/baud_gen.patch) tính đồng thời hai kết quả so sánh rồi chọn theo bit nhớ của phép cộng phần lẻ.
 
 | Điều kiện | Điều kiện phát tick khi `en = 1` |
 |---|---|
@@ -61,7 +61,7 @@ bash flow_sta_layout/ppa/run.sh spi2apb
 bash flow_sta_layout/ppa/run.sh
 ```
 
-[Testbench đo công suất](../flow_sta_layout/ppa/workload.sv) chạy SPI 2,5 MHz, kiểm tra hủy khung và các lỗi, sau đó nối TX về RX để truyền bốn byte 8N1 ở BAUD mặc định. OpenSTA đọc VCD dài 855,2 µs của từng netlist. Kết quả chưa tính cây clock, điện dung sau route hay glitch do trễ SDF.
+[Testbench đo công suất](../../flow_sta_layout/ppa/workload.sv) chạy SPI 2,5 MHz, kiểm tra hủy khung và các lỗi, sau đó nối TX về RX để truyền bốn byte 8N1 ở BAUD mặc định. OpenSTA đọc VCD dài 855,2 µs của từng netlist. Kết quả chưa tính cây clock, điện dung sau route hay glitch do trễ SDF.
 
 | Kiểm tra đã chạy cho bản kết hợp | Kết quả |
 |---|---|
