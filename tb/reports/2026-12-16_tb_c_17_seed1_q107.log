@@ -1,0 +1,156 @@
+Reading C:/questasim64_10.7c/tcl/vsim/pref.tcl
+
+# 10.7c
+
+# vsim -c -coverage -sv_seed 1 -onfinish stop tb_c_17 sva_bind -do "onerror {quit -code 1}; coverage save -onexit tb_c_17.ucdb; run -all; quit -code 0" 
+# Start time: 16:30:28 on Dec 16,2026
+# ** Note: (vsim-3812) Design is being optimized...
+# ** Note: (vopt-143) Recognized 1 FSM in module "uart_tx(fast)".
+# ** Note: (vopt-143) Recognized 1 FSM in module "uart_rx(fast)".
+# //  Questa Sim-64
+# //  Version 10.7c win64 Aug 18 2018
+# //
+# //  Copyright 1991-2018 Mentor Graphics Corporation
+# //  All Rights Reserved.
+# //
+# //  QuestaSim and its associated documentation contain trade
+# //  secrets and commercial or financial information that are the property of
+# //  Mentor Graphics Corporation and are privileged, confidential,
+# //  and exempt from disclosure under the Freedom of Information Act,
+# //  5 U.S.C. Section 552. Furthermore, this information
+# //  is prohibited from disclosure under the Trade Secrets Act,
+# //  18 U.S.C. Section 1905.
+# //
+# Loading sv_std.std
+# Loading work.tb_c_17(fast)
+# Loading work.tt_um_hust_apb_uart(fast)
+# Loading work.regs_sva(fast)
+# Loading work.core_sva(fast)
+# Loading work.sva_bind(fast)
+# onerror {quit -code 1}
+#  Warning: onerror command for use within macro
+#  coverage save -onexit tb_c_17.ucdb
+#  run -all
+# C-17: UART qua SPI o muc chip, khung 8N1, SPI 2,5 MHz, 1 lenh SPI = 22.8 us
+# Vao = kich thich testbench dua vao; Ra = gia tri DUT tra ve, da kiem. Byte ghi o dang hex.
+# 
+# ======== BAUD 115200 (BAUD = 0x900d, 1 khung = 86.8 us) ========
+# [1] PHAT, cts_n = 0
+#     Vao    : host ghi TXDATA = 55 7a 9f, moi byte mot lan start_tx
+#     Ra     : chan tx phat dung 3 khung, kiem tung chu ky; STAT = 01 sau moi khung
+# [2] NHAN KHUNG ROI, host doc xong moi gui khung ke
+#     Vao    : rx = 55 7a 9f, toc do ben phat lech 0 %, +2 %, -2 %
+#     Ra     : RXDATA = 55 7a 9f, STAT = 03 truoc khi doc, 01 sau khi doc
+# [3] NHAN LIEN TUC, CO RTS (ben phat cho rts_n = 0), moi byte 2 lenh SPI: doc STAT roi RXDATA, 45.6 us
+#     Vao    : rx nhan 16 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : host doc duoc 16/16 byte: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu
+# [4] NHAN LIEN TUC, KHONG RTS (ben phat bo qua rts_n), moi byte 1 lenh SPI: chi doc RXDATA, 22.8 us
+#     Vao    : rx nhan 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : host doc duoc 64/64 byte: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu
+# [5] NHAN LIEN TUC, KHONG RTS (ben phat bo qua rts_n), moi byte 2 lenh SPI: doc STAT roi RXDATA, 45.6 us
+#     Vao    : rx nhan 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : host doc duoc 64/64 byte: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu
+# [6] OVERRUN, host chua doc
+#     Vao    : rx nhan 3 khung lien nhau: 55 7a 9f, sau do host moi doc
+#     Ra     : STAT = 83 (overrun, rx_done, tx_done), RXDATA = 55 (giu byte dau)
+#     Ket qua: doc xong STAT = 01; gui tiep 33 thi RXDATA = 33
+# 
+# ======== BAUD 230400 (BAUD = 0xd006, 1 khung = 43.6 us) ========
+# [1] PHAT, cts_n = 0
+#     Vao    : host ghi TXDATA = 55 7a 9f, moi byte mot lan start_tx
+#     Ra     : chan tx phat dung 3 khung, kiem tung chu ky; STAT = 01 sau moi khung
+# [2] NHAN KHUNG ROI, host doc xong moi gui khung ke
+#     Vao    : rx = 55 7a 9f, toc do ben phat lech 0 %, +2 %, -2 %
+#     Ra     : RXDATA = 55 7a 9f, STAT = 03 truoc khi doc, 01 sau khi doc
+# [3] NHAN LIEN TUC, CO RTS (ben phat cho rts_n = 0), moi byte 2 lenh SPI: doc STAT roi RXDATA, 45.6 us
+#     Vao    : rx nhan 16 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : host doc duoc 16/16 byte: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu
+# [4] NHAN LIEN TUC, KHONG RTS (ben phat bo qua rts_n), moi byte 1 lenh SPI: chi doc RXDATA, 22.8 us
+#     Vao    : rx nhan 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : host doc duoc 64/64 byte: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu
+# [5] NHAN LIEN TUC, KHONG RTS (ben phat bo qua rts_n), moi byte 2 lenh SPI: doc STAT roi RXDATA, 45.6 us
+#     Vao    : rx nhan 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : host doc duoc 59/64 byte: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: mat 5 byte, mat dau tien la byte thu 11 (0xc7); STAT bao overrun: 0 lan
+# [6] OVERRUN, host chua doc
+#     Vao    : rx nhan 3 khung lien nhau: 55 7a 9f, sau do host moi doc
+#     Ra     : STAT = 83 (overrun, rx_done, tx_done), RXDATA = 55 (giu byte dau)
+#     Ket qua: doc xong STAT = 01; gui tiep 33 thi RXDATA = 33
+# 
+# ======== BAUD 460800 (BAUD = 0x6003, 1 khung = 21.6 us) ========
+# [1] PHAT, cts_n = 0
+#     Vao    : host ghi TXDATA = 55 7a 9f, moi byte mot lan start_tx
+#     Ra     : chan tx phat dung 3 khung, kiem tung chu ky; STAT = 01 sau moi khung
+# [2] NHAN KHUNG ROI, host doc xong moi gui khung ke
+#     Vao    : rx = 55 7a 9f, toc do ben phat lech 0 %, +2 %, -2 %
+#     Ra     : RXDATA = 55 7a 9f, STAT = 03 truoc khi doc, 01 sau khi doc
+# [3] NHAN LIEN TUC, CO RTS (ben phat cho rts_n = 0), moi byte 2 lenh SPI: doc STAT roi RXDATA, 45.6 us
+#     Vao    : rx nhan 16 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : host doc duoc 16/16 byte: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu
+# [4] NHAN LIEN TUC, KHONG RTS (ben phat bo qua rts_n), moi byte 1 lenh SPI: chi doc RXDATA, 22.8 us
+#     Vao    : rx nhan 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : host doc duoc 61/64 byte: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: mat 3 byte, mat dau tien la byte thu 18 (0xca); STAT bao overrun: khong doc STAT
+# [5] NHAN LIEN TUC, KHONG RTS (ben phat bo qua rts_n), moi byte 2 lenh SPI: doc STAT roi RXDATA, 45.6 us
+#     Vao    : rx nhan 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : host doc duoc 31/64 byte: 55 9f e9 33 7d c7 11 5b ...
+#     Ket qua: mat 33 byte, mat dau tien la byte thu 2 (0x7a); STAT bao overrun: 3 lan
+# [6] OVERRUN, host chua doc
+#     Vao    : rx nhan 3 khung lien nhau: 55 7a 9f, sau do host moi doc
+#     Ra     : STAT = 83 (overrun, rx_done, tx_done), RXDATA = 55 (giu byte dau)
+#     Ket qua: doc xong STAT = 01; gui tiep 33 thi RXDATA = 33
+# 
+# ======== BAUD 921600 (BAUD = 0xb001, 1 khung = 10.8 us) ========
+# [1] PHAT, cts_n = 0
+#     Vao    : host ghi TXDATA = 55 7a 9f, moi byte mot lan start_tx
+#     Ra     : chan tx phat dung 3 khung, kiem tung chu ky; STAT = 01 sau moi khung
+# [2] NHAN KHUNG ROI, host doc xong moi gui khung ke
+#     Vao    : rx = 55 7a 9f, toc do ben phat lech 0 %, +2 %, -2 %
+#     Ra     : RXDATA = 55 7a 9f, STAT = 03 truoc khi doc, 01 sau khi doc
+# [3] NHAN LIEN TUC, CO RTS (ben phat cho rts_n = 0), moi byte 2 lenh SPI: doc STAT roi RXDATA, 45.6 us
+#     Vao    : rx nhan 16 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : host doc duoc 16/16 byte: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu
+# [4] NHAN LIEN TUC, KHONG RTS (ben phat bo qua rts_n), moi byte 1 lenh SPI: chi doc RXDATA, 22.8 us
+#     Vao    : rx nhan 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : host doc duoc 31/64 byte: 55 7a c4 0e 58 a2 ec 36 ...
+#     Ket qua: mat 33 byte, mat dau tien la byte thu 3 (0x9f); STAT bao overrun: khong doc STAT
+# [5] NHAN LIEN TUC, KHONG RTS (ben phat bo qua rts_n), moi byte 2 lenh SPI: doc STAT roi RXDATA, 45.6 us
+#     Vao    : rx nhan 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : host doc duoc 16/64 byte: 55 c4 58 ec a5 39 cd 61 ...
+#     Ket qua: mat 48 byte, mat dau tien la byte thu 2 (0x7a); STAT bao overrun: 15 lan
+# [6] OVERRUN, host chua doc
+#     Vao    : rx nhan 3 khung lien nhau: 55 7a 9f, sau do host moi doc
+#     Ra     : STAT = 83 (overrun, rx_done, tx_done), RXDATA = 55 (giu byte dau)
+#     Ket qua: doc xong STAT = 01; gui tiep 33 thi RXDATA = 33
+# 
+# ======== TONG HOP NHAN LIEN TUC ========
+#   Baud | RTS   | Host doc/byte | Gui | Nhan | Mat | Mat dau# | STAT bao overrun
+# 115200 | co    | STAT + RXDATA |  16 |   16 |   0 |        - | 0 lan
+# 115200 | khong | RXDATA        |  64 |   64 |   0 |        - | khong doc STAT
+# 115200 | khong | STAT + RXDATA |  64 |   64 |   0 |        - | 0 lan
+# 230400 | co    | STAT + RXDATA |  16 |   16 |   0 |        - | 0 lan
+# 230400 | khong | RXDATA        |  64 |   64 |   0 |        - | khong doc STAT
+# 230400 | khong | STAT + RXDATA |  64 |   59 |   5 |       11 | 0 lan
+# 460800 | co    | STAT + RXDATA |  16 |   16 |   0 |        - | 0 lan
+# 460800 | khong | RXDATA        |  64 |   61 |   3 |       18 | khong doc STAT
+# 460800 | khong | STAT + RXDATA |  64 |   31 |  33 |        2 | 3 lan
+# 921600 | co    | STAT + RXDATA |  16 |   16 |   0 |        - | 0 lan
+# 921600 | khong | RXDATA        |  64 |   31 |  33 |        3 | khong doc STAT
+# 921600 | khong | STAT + RXDATA |  64 |   16 |  48 |        2 | 15 lan
+# 
+# PASS C-17
+# ** Note: $finish    : D:/APB_UART/APB_UART_Testplan/testbenches/tb_c_17.sv(179)
+#    Time: 29654 us  Iteration: 0  Instance: /tb_c_17
+# Break at D:/APB_UART/APB_UART_Testplan/testbenches/tb_c_17.sv line 179
+# Stopped at D:/APB_UART/APB_UART_Testplan/testbenches/tb_c_17.sv line 179
+#  quit -code 0
+# Saving coverage database on exit...
+# End time: 16:30:34 on Dec 16,2026, Elapsed time: 0:00:06
+# Errors: 0, Warnings: 0

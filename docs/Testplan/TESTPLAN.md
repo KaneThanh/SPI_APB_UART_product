@@ -1035,12 +1035,41 @@ Precondition: `f_pclk` 25 MHz. Mỗi tốc độ trong 115200 (`BAUD=0x900D`), 2
 
 Pass criteria: bước 1, 2 và 5 đạt (bước 2, 5 ở 115200, cả 24 dạng, cả hai chiều). `lim±`, `lien±` là số đo, không phải yêu cầu của spec.
 
+### C-17 UART qua SPI ở 115200–921600 baud
+Source: SPEC §4.6, §10, §13.3 | Trace: REQ-BAUD-04, REQ-SPI-03, REQ-FC-01, REQ-FC-02 | Spec ID: 2.8.2.2, 2.13.1.3, 2.11.1.1, 2.11.1.2, 3.3.3 | Priority: 2 | Check: Scoreboard (trong ca), SVA
+Precondition: mức chip (`tt_um_hust_apb_uart`), `f_SCLK` 2,5 MHz (mức tối đa của spec), cts_n=0, `CFG=0x03` (8N1). Lặp lại với 115200 (`BAUD=0x900D`), 230400 (`0xD006`), 460800 (`0x6003`), 921600 (`0xB001`). Một lệnh SPI của testbench dài 570 chu kỳ (22,8 µs, gồm 22,4 µs SCLK và 0,4 µs cho cs_n). Host đọc ngay khi chân `rx_done=1`.
+
+| Step | Input | Expected output |
+|---|---|---|
+| 1 | Ghi `CFG`, `BAUD` qua SPI, đọc lại `BAUD` | Đúng giá trị vừa ghi, byte trạng thái 0x00 |
+| 2 | Ghi `TXDATA`, `CTRL=0x01` qua SPI, 3 byte `0x55`, `0x7A`, `0x9F` | `tx` đúng khung, mỗi bit 217 / 109 / 54 / 27 chu kỳ; sau đó `STAT=0x01` |
+| 3 | Bên phát gửi 3 byte đó, khung rời, lệch 0, +2 %, −2 % | `STAT=0x03`, `RXDATA` đúng byte, sau đó `STAT=0x01` |
+| 4 | Bên phát chờ `rts_n=0` trước mỗi khung, 16 byte; host đọc `STAT` rồi `RXDATA` | Nhận đủ 16/16, không overrun, ở cả 4 tốc độ |
+| 5 | Bên phát bỏ qua `rts_n`, 64 khung liền nhau; host chỉ đọc `RXDATA` (1 lệnh/byte) | Byte đọc được đúng giá trị và đúng thứ tự; mất byte khi và chỉ khi 570 chu kỳ lớn hơn độ dài khung (460800, 921600) |
+| 6 | Như bước 5, host đọc `STAT` rồi `RXDATA` (2 lệnh/byte, 1140 chu kỳ) | Như bước 5, mất byte ở 230400, 460800, 921600. Thấy `STAT[7]=1` thì phải có byte mất; chiều ngược lại không bắt buộc vì đọc `RXDATA` xóa `overrun` |
+| 7 | 3 khung liền nhau, host chưa đọc; đọc `STAT`, `RXDATA`, `STAT`; gửi tiếp 0x33 | `0x83`, byte đầu tiên, `0x01`; 0x33 nhận đúng |
+
+Pass criteria: mọi bước đạt ở cả 4 tốc độ. Số byte mất ở bước 5 và 6 là số đo phụ thuộc cách host đọc, không phải yêu cầu của spec.
+
+### C-18 Phát UART từ dữ liệu ghi qua SPI ở 115200–921600 baud
+Source: SPEC §4.6, §8, §10, §13.3 | Trace: REQ-BAUD-04, REQ-TX-07, REQ-TX-08, REQ-TX-09, REQ-TX-11, REQ-SPI-03, REQ-SPI-05 | Spec ID: 2.8.2.2, 2.9.2.3, 2.9.3.1, 4.2.1, 3.1.3.1, 3.1.3.2, 2.13.1.3, 2.13.2.1, 2.14.1.1 | Priority: 2 | Check: Scoreboard (trong ca), SVA
+Precondition: mức chip (`tt_um_hust_apb_uart`), `f_SCLK` 2,5 MHz, cts_n=0, `CFG=0x03` (8N1). Lặp lại với 115200 (`BAUD=0x900D`), 230400 (`0xD006`), 460800 (`0x6003`), 921600 (`0xB001`). Mỗi byte cần 2 lệnh SPI (570 chu kỳ mỗi lệnh): ghi `TXDATA`, rồi `CTRL=0x01`. Byte thứ i là `(0x55 + 37·i) mod 256`. Một bộ giải mã độc lập đọc mọi khung trên `tx`.
+
+| Step | Input | Expected output |
+|---|---|---|
+| 1 | Ghi `CFG`, `BAUD` qua SPI, đọc lại `BAUD` | Đúng giá trị vừa ghi, byte trạng thái 0x00 |
+| 2 | 64 byte; trước mỗi byte host chờ chân `tx_done=1` | `tx` phát đủ 64 khung đúng giá trị, đúng thứ tự; mỗi bit 217 / 109 / 54 / 27 chu kỳ; `tx_done=0` suốt khung; không lệnh nào báo lỗi; sau đó `STAT=0x01` |
+| 3 | 64 byte; trước mỗi byte host đọc `STAT` qua SPI tới khi `tx_done=1` | Như bước 2 |
+| 4 | 16 byte; bên nhận kéo `cts_n=1` sau 3,3 bit của mỗi khung, giữ thêm 100 µs sau khung rồi hạ | Khung đang phát vẫn đủ; khung sau chờ (`tx=1`, `tx_done=0`) và start bit xuất hiện ≥ 2 chu kỳ sau khi `cts_n=0`; đủ 16/16 byte |
+| 5 | 64 cặp lệnh `TXDATA`, `CTRL` liên tục, host không chờ `tx_done` | Lệnh tới khi `tx_done=0` trả B6 = 0x01 (E3) và không đổi khung đang phát; `tx` chỉ phát đúng các byte đã được nhận. Có lệnh bị từ chối khi và chỉ khi khung dài hơn 570 chu kỳ (115200, 230400) |
+
+Pass criteria: mọi bước đạt ở cả 4 tốc độ. Tốc độ phát (khung/s) và số byte không được phát ở bước 5 là số đo phụ thuộc cách host ghi, không phải yêu cầu của spec.
 
 ---
 
 # Phần 4. Ma trận trace
 
-Tổng: 20 test H, 51 test T, 16 test C = 87 test. Mọi Spec ID của sheet Veri_spec (115 mục) đều có ít nhất một test.
+Tổng: 20 test H, 51 test T, 18 test C = 89 test. Mọi Spec ID của sheet Veri_spec (115 mục) đều có ít nhất một test.
 
 ## 4.1 Spec ID → REQ → Test
 
@@ -1093,7 +1122,7 @@ Tổng: 20 test H, 51 test T, 16 test C = 87 test. Mọi Spec ID của sheet Ver
 | 2.8.1.1 | REQ-BAUD-01, REQ-GEN-01 | H-04, T-2.8.1.1, C-01, C-02 |
 | 2.8.1.2 | REQ-BAUD-02, REQ-GEN-01 | H-03, T-2.8.1.1 |
 | 2.8.2.1 | REQ-BAUD-03, REQ-GEN-01, REQ-GEN-04 | H-03, T-2.8.2.1 |
-| 2.8.2.2 | REQ-BAUD-04, REQ-GEN-01, REQ-GEN-04 | H-03, T-2.8.2.2 |
+| 2.8.2.2 | REQ-BAUD-04, REQ-GEN-01, REQ-GEN-04 | H-03, T-2.8.2.2, C-17, C-18 |
 | 2.9.1.1 | REQ-FRM-01 | H-05, H-16, T-2.2.1.1 |
 | 2.9.1.2 | REQ-FRM-02 | T-2.9.1.2 |
 | 2.9.1.3 | REQ-FRM-03 | H-05, T-2.9.1.3 |
@@ -1102,8 +1131,8 @@ Tổng: 20 test H, 51 test T, 16 test C = 87 test. Mọi Spec ID của sheet Ver
 | 2.9.1.6 | REQ-FRM-02 | T-2.9.1.2 |
 | 2.9.2.1 | REQ-TX-05 | H-16, T-2.4.1.1, C-12 |
 | 2.9.2.2 | REQ-TX-06 | H-16, T-2.4.1.1 |
-| 2.9.2.3 | REQ-TX-07 | T-2.3.1.1 |
-| 2.9.3.1 | REQ-FC-04, REQ-TX-08 | H-16, T-2.9.3.1, C-06 |
+| 2.9.2.3 | REQ-TX-07 | T-2.3.1.1, C-18 |
+| 2.9.3.1 | REQ-FC-04, REQ-TX-08 | H-16, T-2.9.3.1, C-06, C-18 |
 | 2.10.1.1 | REQ-FRM-05, REQ-GEN-03, REQ-RX-01 | H-05, T-2.10.1.1 |
 | 2.10.1.2 | REQ-RX-02 | H-05, T-2.10.1.1 |
 | 2.10.1.3 | REQ-RX-03 | H-05, T-2.10.1.1 |
@@ -1115,8 +1144,8 @@ Tổng: 20 test H, 51 test T, 16 test C = 87 test. Mọi Spec ID của sheet Ver
 | 2.10.3.4 | REQ-RX-10 | T-2.10.3.2 |
 | 2.10.4.1 | REQ-RX-11 | H-06, T-2.10.4.1, C-16 |
 | 2.10.4.2 | REQ-RX-12 | T-2.10.4.2, C-16 |
-| 2.11.1.1 | REQ-FC-01 | H-17, T-2.11.1.1, C-15 |
-| 2.11.1.2 | REQ-FC-02 | H-17, T-2.11.1.1, C-15 |
+| 2.11.1.1 | REQ-FC-01 | H-17, T-2.11.1.1, C-15, C-17 |
+| 2.11.1.2 | REQ-FC-02 | H-17, T-2.11.1.1, C-15, C-17 |
 | 2.11.1.3 | REQ-FC-03 | T-2.2.2.2, C-15 |
 | 2.12.1.1 | REQ-IRQ-01 | H-18, T-2.5.1, C-11 |
 | 2.12.1.2 | REQ-IRQ-02 | H-18, T-2.5.1 |
@@ -1127,22 +1156,22 @@ Tổng: 20 test H, 51 test T, 16 test C = 87 test. Mọi Spec ID của sheet Ver
 | 2.12.3.2 | REQ-IRQ-07 | H-18, T-2.12.3.1 |
 | 2.13.1.1 | REQ-SPI-01 | H-10, T-2.13.1.1 |
 | 2.13.1.2 | REQ-SPI-02 | H-10, T-2.13.1.1 |
-| 2.13.1.3 | REQ-SPI-03 | H-10, T-2.13.1.1 |
+| 2.13.1.3 | REQ-SPI-03 | H-10, T-2.13.1.1, C-17, C-18 |
 | 2.13.1.4 | REQ-SPI-04 | H-10, T-2.13.1.1 |
 | 2.13.1.5 | REQ-SPI-04 | H-10, T-2.13.1.1 |
-| 2.13.2.1 | REQ-SPI-05 | H-10, T-2.13.1.1 |
+| 2.13.2.1 | REQ-SPI-05 | H-10, T-2.13.1.1, C-18 |
 | 2.13.2.2 | REQ-SPI-06 | H-11, T-2.13.2.2 |
 | 2.13.3.1 | REQ-SPI-07 | H-12, T-2.13.3.1 |
 | 2.13.3.2 | REQ-SPI-08 | H-12, T-2.13.3.1 |
 | 2.13.4.1 | REQ-SPI-09 | H-13, T-2.13.4.1 |
 | 2.13.4.2 | REQ-SPI-10 | H-13, T-2.13.4.1 |
-| 2.14.1.1 | SPEC §14.1 | H-14, T-2.14.1.1 |
+| 2.14.1.1 | SPEC §14.1 | H-14, T-2.14.1.1, C-18 |
 | 2.14.1.2 | SPEC §14.2 | H-15, T-2.14.1.2 |
 | 3.1.1.1 | REQ-GEN-06 | H-09, T-3.1.1.1, C-08 |
 | 3.1.1.2 | REQ-GEN-06 | H-09, T-3.1.1.1 |
 | 3.1.2 | REQ-GEN-06 | H-09, T-3.1.2, C-08 |
-| 3.1.3.1 | REQ-GEN-06, REQ-TX-11 | H-09, T-3.1.3.1, C-12 |
-| 3.1.3.2 | REQ-GEN-06, REQ-TX-11 | H-09, T-3.1.3.1, C-14 |
+| 3.1.3.1 | REQ-GEN-06, REQ-TX-11 | H-09, T-3.1.3.1, C-12, C-18 |
+| 3.1.3.2 | REQ-GEN-06, REQ-TX-11 | H-09, T-3.1.3.1, C-14, C-18 |
 | 3.1.4.1 | REQ-GEN-06 | H-09, T-3.1.4.1 |
 | 3.1.4.2 | REQ-GEN-06 | H-09, T-3.1.4.1, C-13 |
 | 3.1.4.3 | REQ-ERR-12, REQ-GEN-06 | T-3.1.4.1 |
@@ -1155,10 +1184,10 @@ Tổng: 20 test H, 51 test T, 16 test C = 87 test. Mọi Spec ID của sheet Ver
 | 3.3.1 | SPEC §9.4 | T-3.3.1, C-07 |
 | 3.3.2.1 | SPEC §9.4 | H-07, T-3.3.2.1, C-03, C-07 |
 | 3.3.2.2 | SPEC §9.4 | H-07, T-3.3.2.1 |
-| 3.3.3 | SPEC §9.4 | T-3.3.3 |
+| 3.3.3 | SPEC §9.4 | T-3.3.3, C-17 |
 | 4.1.1.1 | REQ-ERR-11, REQ-SRST-09 | H-19, T-4.1.1.1 |
 | 4.1.1.2 | REQ-ERR-11, REQ-SRST-09 | H-19, T-4.1.1.1 |
-| 4.2.1 | REQ-FC-04, REQ-TX-09 | H-16, T-2.9.3.1 |
+| 4.2.1 | REQ-FC-04, REQ-TX-09 | H-16, T-2.9.3.1, C-18 |
 | 4.3.1 | REQ-RX-13 | H-07, T-4.3.1, C-09 |
 | 4.4.1 | REQ-BAUD-05 | H-03, T-2.8.2.2 |
 
@@ -1236,13 +1265,13 @@ Mô hình tham chiếu tự dự đoán kết quả từ stimulus; ở mức kh�
 | SB-01 | `prdata` của mọi lần đọc: 7 thanh ghi, bit rfu = 0, CTRL đọc 0 | Mô hình thanh ghi | 2.1.1.2, 2.1.1.3, 2.1.1.4 | H-02, T-1.1.1.5, T-1.1.2.1, T-2.1.1.1, T-2.1.1.4, T-2.4.3.1, C-10 |
 | SB-02 | `pslverr` của mọi giao dịch, xét theo thứ tự E1 → E5 (TBG §5) | Mô hình thanh ghi + trạng thái TX/RX (có cửa sổ mơ hồ, xem dưới bảng) | 3.1.1.1, 3.1.2, 3.1.3.1, 3.1.4.1, 3.1.5, 3.2.1.4 | H-09, T-3.1.1.1, T-3.1.2, T-3.1.4.1, T-3.1.5, T-3.2.1.1, C-01, C-08, C-12, C-13 |
 | SB-03 | Sau lệnh có `pslverr=1`: không thanh ghi nào đổi, không có hành động | Mô hình thanh ghi | 3.1.6 | H-09, T-3.1.1.1, T-3.1.2, T-3.1.4.1, T-3.1.5, C-08, C-13 |
-| SB-04 | Khung trên `tx`: chuỗi bit, parity, số stop, độ dài mỗi bit `16·div_int + div_frac` chu kỳ, số khung (kể cả "không có khung") | TXDATA, CFG, BAUD đã ghi | 2.9.1.1, 2.9.1.3, 2.8.1.1, 2.3.1.1 | H-03, H-04, H-05, H-16, T-2.2.2.1, T-2.3.1.1, T-2.9.1.2, T-2.9.1.3, C-01, C-02 |
-| SB-05 | Byte nhận và các cờ `rx_done`, `parity_err`, `frame_err`, `overrun` (qua `R 010`, `R 004`) | Khung UART peer đã gửi | 2.10.1.1, 3.3.1, 3.3.2.1, 3.3.3 | H-03, H-05, H-06, H-07, T-2.10.2.2, T-2.10.3.2, T-2.10.4.2, T-3.3.1, T-3.3.2.1, T-3.3.3, C-03, C-07, C-09, C-16 |
+| SB-04 | Khung trên `tx`: chuỗi bit, parity, số stop, độ dài mỗi bit `16·div_int + div_frac` chu kỳ, số khung (kể cả "không có khung") | TXDATA, CFG, BAUD đã ghi | 2.9.1.1, 2.9.1.3, 2.8.1.1, 2.3.1.1 | H-03, H-04, H-05, H-16, T-2.2.2.1, T-2.3.1.1, T-2.9.1.2, T-2.9.1.3, C-01, C-02, C-18 |
+| SB-05 | Byte nhận và các cờ `rx_done`, `parity_err`, `frame_err`, `overrun` (qua `R 010`, `R 004`) | Khung UART peer đã gửi | 2.10.1.1, 3.3.1, 3.3.2.1, 3.3.3 | H-03, H-05, H-06, H-07, T-2.10.2.2, T-2.10.3.2, T-2.10.4.2, T-3.3.1, T-3.3.2.1, T-3.3.3, C-03, C-07, C-09, C-16, C-17 |
 | SB-06 | `tx_done` theo thời gian: xuống ở chu kỳ kế sau start_tx, lên ≤ 2 chu kỳ sau stop bit cuối | Mô hình TX; quan sát `stat_tx_done` ở mức `apb_uart_core`, `uo_out[3]` ở mức chip | 2.9.2.1, 2.9.2.2 | H-16, C-12 |
 | SB-07 | `irq` theo công thức ngắt | IER và các cờ của mô hình | 2.12.1.1 | H-18, C-11 |
 | SB-08 | `rts_n = rx_dis \| rx_done`, cho phép trễ ≤ 2 chu kỳ; bằng 1 trong reset cứng và trong 2 chu kỳ reset mềm | CFG và cờ `rx_done` của mô hình | 2.11.1.1, 2.11.1.2, 2.11.1.3 | H-17, T-2.2.2.2, C-15 |
 | SB-09 | Reset mềm và reset cứng: giá trị thanh ghi sau reset, khung đang phát/nhận bị hủy, lệnh APB đúng từ chu kỳ thứ 3 | Mô hình thanh ghi + mô hình TX/RX | 2.7.1.1, 2.7.1.2, 2.7.1.3, 2.7.2.1, 2.6.1 | H-19, T-1.2.2, C-04, C-05, C-14 |
-| SB-10 | SPI mức chip: 7 byte MISO của mỗi khung và tác dụng phụ lên thanh ghi. Thời điểm giao dịch APB (sau sườn lên SCLK thứ 8 hoặc 48) kiểm ở unit `spi2apb` | Khung MOSI + mô hình thanh ghi | 2.13.1.1, 2.13.2.1, 2.13.2.2, 2.13.3.1 | H-10, H-11, H-12, H-13, H-14, H-15 |
+| SB-10 | SPI mức chip: 7 byte MISO của mỗi khung và tác dụng phụ lên thanh ghi. Thời điểm giao dịch APB (sau sườn lên SCLK thứ 8 hoặc 48) kiểm ở unit `spi2apb` | Khung MOSI + mô hình thanh ghi | 2.13.1.1, 2.13.2.1, 2.13.2.2, 2.13.3.1 | H-10, H-11, H-12, H-13, H-14, H-15, C-18 |
 | SB-11 | Thời điểm RX: `rx_busy=1` sau khi kiểm lại start ở tick 8; `rx_done=1` trong ≤ 1 bit sau mẫu stop cuối, cùng lúc `rx_busy=0` | Mô hình RX; quan sát `stat_rx_done` ở mức `apb_uart_core`, `uo_out[4]` ở mức chip; `rx_busy` qua `R 010` hoặc cổng của unit `uart_rx` | 2.10.2.1, 2.10.3.1 | H-07, H-17 |
 | SB-12 | SPI: MISO chỉ đổi ở sườn xuống SCLK; MOSI được lấy mẫu ở sườn lên | Khung SPI | 2.13.1.2 | H-10 |
 
@@ -1299,7 +1328,7 @@ Loại trừ cấu trúc của toggle (hằng theo đặc tả): `pready`, `prda
 | CG-10 | Lệch tốc độ bên phát | {−3 %, −2 %, 0, +2 %, +3 %} × n ∈ {7…12}; khung nối liền ở ±2 % | 2.10.4.1, 2.10.4.2, 4.3.1 | H-06, H-07, T-2.10.4.2, C-09, C-16 |
 | CG-11 | `tx_dis` / `rx_dis` | `tx_dis` ∈ {0, 1} × có start_tx; `rx_dis` ∈ {0, 1} × có khung đến; 4 tổ hợp CFG[6:5] đọc lại qua STAT[5:4] | 2.2.2.1, 2.2.2.2, 2.4.3.1 | T-2.2.2.1, T-2.2.2.2, T-2.4.3.1 |
 | CG-12 | Đồng thời | TX và RX cùng chạy; đọc RXDATA trùng chu kỳ byte mới; start_tx quanh thời điểm `tx_done` lên | 3.2.1.1, 2.10.3.3 | H-09, T-2.10.3.2, T-3.2.1.1, C-12 |
-| CG-13 | SPI và chân wrapper | Ghi × chỉ số {0, 2, 3, 5, 6, 7}; đọc × chỉ số {1, 4, 7}; `cmd[6:4] ≠ 000`; hủy khung ghi trước bit 48; hủy khung đọc sau bit 8; chuỗi host phát và nhận | 2.13.2.1, 2.13.2.2, 2.13.3.1, 2.13.3.2, 2.13.4.1, 2.13.4.2, 2.14.1.1, 2.14.1.2, 1.3.1 | H-20, H-10, H-11, H-12, H-13, H-14, H-15, T-1.3.1 |
+| CG-13 | SPI và chân wrapper | Ghi × chỉ số {0, 2, 3, 5, 6, 7}; đọc × chỉ số {1, 4, 7}; `cmd[6:4] ≠ 000`; hủy khung ghi trước bit 48; hủy khung đọc sau bit 8; chuỗi host phát và nhận | 2.13.2.1, 2.13.2.2, 2.13.3.1, 2.13.3.2, 2.13.4.1, 2.13.4.2, 2.14.1.1, 2.14.1.2, 1.3.1 | H-20, H-10, H-11, H-12, H-13, H-14, H-15, T-1.3.1, C-17, C-18 |
 
 ## 5.7 Regression, netlist, GLS và tiêu chí kết thúc
 

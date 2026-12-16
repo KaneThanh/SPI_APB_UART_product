@@ -1,0 +1,136 @@
+Reading C:/questasim64_10.7c/tcl/vsim/pref.tcl
+
+# 10.7c
+
+# vsim -c -coverage -sv_seed 1 -onfinish stop tb_c_18 sva_bind -do "onerror {quit -code 1}; coverage save -onexit tb_c_18.ucdb; run -all; quit -code 0" 
+# Start time: 16:55:55 on Dec 16,2026
+# ** Note: (vsim-3812) Design is being optimized...
+# ** Note: (vopt-143) Recognized 1 FSM in module "uart_tx(fast)".
+# ** Note: (vopt-143) Recognized 1 FSM in module "uart_rx(fast)".
+# //  Questa Sim-64
+# //  Version 10.7c win64 Aug 18 2018
+# //
+# //  Copyright 1991-2018 Mentor Graphics Corporation
+# //  All Rights Reserved.
+# //
+# //  QuestaSim and its associated documentation contain trade
+# //  secrets and commercial or financial information that are the property of
+# //  Mentor Graphics Corporation and are privileged, confidential,
+# //  and exempt from disclosure under the Freedom of Information Act,
+# //  5 U.S.C. Section 552. Furthermore, this information
+# //  is prohibited from disclosure under the Trade Secrets Act,
+# //  18 U.S.C. Section 1905.
+# //
+# Loading sv_std.std
+# Loading work.tb_c_18(fast)
+# Loading work.tt_um_hust_apb_uart(fast)
+# Loading work.regs_sva(fast)
+# Loading work.core_sva(fast)
+# Loading work.sva_bind(fast)
+# onerror {quit -code 1}
+#  Warning: onerror command for use within macro
+#  coverage save -onexit tb_c_18.ucdb
+#  run -all
+# C-18: host ghi qua SPI, IP phat tren tx; muc chip, khung 8N1, SPI 2,5 MHz, 1 lenh SPI = 22.8 us
+# Moi byte can 2 lenh ghi: TXDATA roi CTRL (start_tx). Vao = byte host ghi; Ra = byte giai ma tu chan tx, dang hex.
+# 
+# ======== BAUD 115200 (BAUD = 0x900d, 1 khung = 86.8 us) ========
+# [1] cts_n = 0, host cho chan tx_done = 1 roi ghi TXDATA, CTRL
+#     Vao    : SPI ghi 64 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu; 2.0 lenh SPI/byte, 129.0 us/byte, 7752 byte/s (67 % toi da)
+# [2] cts_n = 0, host doc STAT qua SPI den khi tx_done = 1 roi ghi TXDATA, CTRL
+#     Vao    : SPI ghi 64 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu; 6.9 lenh SPI/byte, 159.6 us/byte, 6266 byte/s (54 % toi da)
+# [3] CO CTS: ben nhan keo cts_n = 1 giua moi khung, giu them 100 us sau khung; host cho chan tx_done
+#     Vao    : SPI ghi 16 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 16 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu; 2.0 lenh SPI/byte, 186.9 us/byte, 5351 byte/s (46 % toi da)
+# [4] cts_n = 0, host KHONG cho tx_done: ghi TXDATA, CTRL lien tuc
+#     Vao    : SPI ghi 64 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 32 khung: 55 55 55 55 55 55 55 55 ...
+#     Ket qua: 63 byte khong duoc phat, 31 khung lap byte cu; SPI bao loi (B6 = 01) 95/128 lenh
+# 
+# ======== BAUD 230400 (BAUD = 0xd006, 1 khung = 43.6 us) ========
+# [1] cts_n = 0, host cho chan tx_done = 1 roi ghi TXDATA, CTRL
+#     Vao    : SPI ghi 64 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu; 2.0 lenh SPI/byte, 85.8 us/byte, 11655 byte/s (51 % toi da)
+# [2] cts_n = 0, host doc STAT qua SPI den khi tx_done = 1 roi ghi TXDATA, CTRL
+#     Vao    : SPI ghi 64 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu; 5.0 lenh SPI/byte, 114.0 us/byte, 8772 byte/s (38 % toi da)
+# [3] CO CTS: ben nhan keo cts_n = 1 giua moi khung, giu them 100 us sau khung; host cho chan tx_done
+#     Vao    : SPI ghi 16 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 16 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu; 2.0 lenh SPI/byte, 143.7 us/byte, 6960 byte/s (30 % toi da)
+# [4] cts_n = 0, host KHONG cho tx_done: ghi TXDATA, CTRL lien tuc
+#     Vao    : SPI ghi 64 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 64 khung: 55 55 55 55 55 55 55 55 ...
+#     Ket qua: 63 byte khong duoc phat, 63 khung lap byte cu; SPI bao loi (B6 = 01) 63/128 lenh
+# 
+# ======== BAUD 460800 (BAUD = 0x6003, 1 khung = 21.6 us) ========
+# [1] cts_n = 0, host cho chan tx_done = 1 roi ghi TXDATA, CTRL
+#     Vao    : SPI ghi 64 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu; 2.0 lenh SPI/byte, 63.8 us/byte, 15674 byte/s (34 % toi da)
+# [2] cts_n = 0, host doc STAT qua SPI den khi tx_done = 1 roi ghi TXDATA, CTRL
+#     Vao    : SPI ghi 64 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu; 4.0 lenh SPI/byte, 91.2 us/byte, 10965 byte/s (24 % toi da)
+# [3] CO CTS: ben nhan keo cts_n = 1 giua moi khung, giu them 100 us sau khung; host cho chan tx_done
+#     Vao    : SPI ghi 16 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 16 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu; 2.0 lenh SPI/byte, 121.7 us/byte, 8218 byte/s (18 % toi da)
+# [4] cts_n = 0, host KHONG cho tx_done: ghi TXDATA, CTRL lien tuc
+#     Vao    : SPI ghi 64 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu; 2.0 lenh SPI/byte, 45.6 us/byte, 21930 byte/s (47 % toi da)
+# 
+# ======== BAUD 921600 (BAUD = 0xb001, 1 khung = 10.8 us) ========
+# [1] cts_n = 0, host cho chan tx_done = 1 roi ghi TXDATA, CTRL
+#     Vao    : SPI ghi 64 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu; 2.0 lenh SPI/byte, 53.0 us/byte, 18868 byte/s (20 % toi da)
+# [2] cts_n = 0, host doc STAT qua SPI den khi tx_done = 1 roi ghi TXDATA, CTRL
+#     Vao    : SPI ghi 64 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu; 4.0 lenh SPI/byte, 91.2 us/byte, 10965 byte/s (12 % toi da)
+# [3] CO CTS: ben nhan keo cts_n = 1 giua moi khung, giu them 100 us sau khung; host cho chan tx_done
+#     Vao    : SPI ghi 16 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 16 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu; 2.0 lenh SPI/byte, 110.9 us/byte, 9019 byte/s (10 % toi da)
+# [4] cts_n = 0, host KHONG cho tx_done: ghi TXDATA, CTRL lien tuc
+#     Vao    : SPI ghi 64 byte vao TXDATA: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ra     : tx phat 64 khung: 55 7a 9f c4 e9 0e 33 58 ...
+#     Ket qua: du byte, dung thu tu; 2.0 lenh SPI/byte, 45.6 us/byte, 21930 byte/s (24 % toi da)
+# 
+# ======== TONG HOP PHAT QUA SPI ========
+#   Baud | cts_n     | Host cho     | Ghi | tx phat  | Mat | Lap | SPI loi  | Khung/s
+# 115200 | 0         | chan tx_done |  64 |       64 |   0 |   0 |        0 | 7752
+# 115200 | 0         | doc STAT     |  64 |       64 |   0 |   0 |        0 | 6266
+# 115200 | bat/tat   | chan tx_done |  16 |       16 |   0 |   0 |        0 | 5351
+# 115200 | 0         | khong cho    |  64 |       32 |  63 |  31 |       95 | 10965
+# 230400 | 0         | chan tx_done |  64 |       64 |   0 |   0 |        0 | 11655
+# 230400 | 0         | doc STAT     |  64 |       64 |   0 |   0 |        0 | 8772
+# 230400 | bat/tat   | chan tx_done |  16 |       16 |   0 |   0 |        0 | 6960
+# 230400 | 0         | khong cho    |  64 |       64 |  63 |  63 |       63 | 21930
+# 460800 | 0         | chan tx_done |  64 |       64 |   0 |   0 |        0 | 15674
+# 460800 | 0         | doc STAT     |  64 |       64 |   0 |   0 |        0 | 10965
+# 460800 | bat/tat   | chan tx_done |  16 |       16 |   0 |   0 |        0 | 8218
+# 460800 | 0         | khong cho    |  64 |       64 |   0 |   0 |        0 | 21930
+# 921600 | 0         | chan tx_done |  64 |       64 |   0 |   0 |        0 | 18868
+# 921600 | 0         | doc STAT     |  64 |       64 |   0 |   0 |        0 | 10965
+# 921600 | bat/tat   | chan tx_done |  16 |       16 |   0 |   0 |        0 | 9019
+# 921600 | 0         | khong cho    |  64 |       64 |   0 |   0 |        0 | 21930
+# 
+# PASS C-18
+# ** Note: $finish    : D:/APB_UART/APB_UART_Testplan/testbenches/tb_c_18.sv(174)
+#    Time: 71970420 ns  Iteration: 0  Instance: /tb_c_18
+# Break at D:/APB_UART/APB_UART_Testplan/testbenches/tb_c_18.sv line 174
+# Stopped at D:/APB_UART/APB_UART_Testplan/testbenches/tb_c_18.sv line 174
+#  quit -code 0
+# Saving coverage database on exit...
+# End time: 16:55:58 on Dec 16,2026, Elapsed time: 0:00:03
+# Errors: 0, Warnings: 0

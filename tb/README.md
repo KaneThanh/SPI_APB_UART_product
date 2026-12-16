@@ -8,7 +8,7 @@ Mỗi ID trong [TESTPLAN.md](../docs/Testplan/TESTPLAN.md) có một file `tb_<i
 |---|---|
 | `common/` | `apb_env.sv` (APB BFM, SVA, covergroup), `spi_env.sv` (SPI BFM mức chip), `uart_peer.svh`, `uart_coverage.svh` |
 | `unit/` | Fixture mức unit: `baud_env.sv` (`baud_gen`), `regs_env.sv` (`uart_regs`), `spi_unit_env.sv` (`spi2apb`) |
-| `cases/` | 87 file `tb_<id>.sv`, mỗi ID trong testplan một file |
+| `cases/` | 89 file `tb_<id>.sv`, mỗi ID trong testplan một file |
 | `reports/` | Số đo giới hạn lệch baud của C-16 |
 | `run.py` | Runner QuestaSim |
 
@@ -33,7 +33,7 @@ Runner tạo thư mục `run-*` chứa log và UCDB. Dùng `--out-dir` để ch�
 ## Phạm vi đã xác minh
 
 - `apb_sva.sv` chứa A-06…A-11, gắn bằng `bind` vào `uart_regs` và `apb_uart_core`, nên mọi ca có DUT RTL đều kiểm. `run.py` tự nạp top phụ `sva_bind` khi `--rtl` có `uart_regs.v`; với netlist thì bỏ qua.
-- Có 87 file ca và 5 module fixture. Bước `--list` so ID file và liên kết `covered by` với testplan. Compile xác nhận mã SystemVerilog; bước gắn DUT và mô phỏng quyết định kết quả của ca.
+- Có 89 file ca và 5 module fixture. Bước `--list` so ID file và liên kết `covered by` với testplan. Compile xác nhận mã SystemVerilog; bước gắn DUT và mô phỏng quyết định kết quả của ca.
 - Các covergroup hiện có ghi nhận dạng khung, baud, APB, payload/parity, sai lệch tốc độ và lệnh SPI. Các bin và điểm đo Phần 5 còn thiếu được theo dõi trong [tiến độ triển khai](../docs/Testplan/FEATURE_testbenches.md).
 
 ## C-16: đo giới hạn lệch baud bộ thu
@@ -84,6 +84,50 @@ Giới hạn nhỏ nhất khi **các khung phát liền nhau** (`lien+ / lien−
 Cả 480 dòng đạt ±3 % (khung rời), mọi `lien±` đều trên 3 %, không giới hạn nào thấp hơn lý thuyết. Giữa 5 seed, `lim±` và `lien+` không đổi; `lien−` đổi ở 34/96 cặp (dạng khung, tốc độ), nhiều nhất 0,33 %, do byte ngẫu nhiên khác nhau, nên `lien−` trong bảng chưa chắc là trường hợp xấu nhất. Giới hạn chỉ đúng cho dữ liệu đã thử, trên tín hiệu mô phỏng không nhiễu, không jitter. Số đầy đủ: `tb/reports/2026-11-30_c16_limits.csv`.
 
 CG-10 được C-16 lấy mẫu ở ±2 % và ±3 %; bin 0 % do ca khác lấy mẫu.
+
+## C-17: UART qua SPI ở 115200–921600 baud
+
+C-17 chạy ở mức chip (`tt_um_hust_apb_uart`), khung 8N1, `f_SCLK` 2,5 MHz. Ca kiểm phát, nhận khung rời (lệch 0, ±2 %), nhận 16 byte khi bên phát tuân theo `rts_n`, rồi đo số byte mất khi bên phát gửi 64 khung liền nhau và bỏ qua `rts_n`. Host đọc ngay khi chân `rx_done=1`, mỗi lệnh SPI dài 22,8 µs.
+
+```powershell
+python -I -X utf8 tb/run.py --questa-bin C:/questasim64_10.7c/win64 --rtl @rtl --case C-17
+```
+
+Log ghi theo từng baud: 6 trường hợp, mỗi trường hợp có đầu vào (`Vao`), đầu ra (`Ra`) và kết quả; cuối log có bảng tổng hợp có/không RTS và cách host đọc. Chuỗi in không dấu vì QuestaSim 10.7c ghi hỏng tiếng Việt UTF-8 vào log.
+
+Số byte nhận được trên 64 byte khi bỏ qua `rts_n` (QuestaSim 10.7c, seed 1, ngày 2026-12-16):
+
+| Baud | Một khung | Chỉ đọc RXDATA (22,8 µs/byte) | Đọc STAT rồi RXDATA (45,6 µs/byte) | Số lần STAT báo overrun |
+|---|---|---|---|---|
+| 115200 | 86,8 µs | 64 | 64 | 0 |
+| 230400 | 43,6 µs | 64 | 59 | 0 |
+| 460800 | 21,6 µs | 61 | 31 | 3 |
+| 921600 | 10,8 µs | 31 | 16 | 15 |
+
+Khi bên phát tuân theo `rts_n`, host nhận đủ 16/16 byte ở cả 4 tốc độ. Cột cuối nhỏ hơn số byte mất, vì overrun xảy ra giữa lệnh đọc `STAT` và lệnh đọc `RXDATA` bị chính lệnh đọc `RXDATA` xóa (REQ-RX-08). Vì vậy phần mềm không thể chỉ dựa vào `STAT` để phát hiện mất byte. Số byte mất là số đo theo cách đọc này, không phải yêu cầu của spec.
+
+Cấy lỗi vào bản copy của `src/` (mỗi lỗi một lần), ca đều FAIL: ghi đè `RXDATA` khi overrun, không đặt cờ `overrun`, `rts_n` không theo `rx_done`, bỏ phần chia lẻ của `baud_gen`.
+
+## C-18: phát UART từ dữ liệu ghi qua SPI ở 115200–921600 baud
+
+C-18 chạy ở mức chip, khung 8N1, `f_SCLK` 2,5 MHz. Host ghi `TXDATA` rồi `CTRL=0x01` qua SPI cho mỗi byte; một bộ giải mã độc lập đọc khung trên `tx` và so với byte đã ghi. Có 4 trường hợp ở mỗi baud: host chờ chân `tx_done`, host đọc `STAT`, bên nhận bật/tắt `cts_n`, host không chờ `tx_done`.
+
+```powershell
+python -I -X utf8 tb/run.py --questa-bin C:/questasim64_10.7c/win64 --rtl @rtl --case C-18
+```
+
+Số đo (QuestaSim 10.7c, seed 1, ngày 2026-12-16):
+
+| Baud | Chờ chân `tx_done` | Đọc `STAT` | Không chờ `tx_done`, 64 byte |
+|---|---|---|---|
+| 115200 | 7752 byte/s | 6266 byte/s | 63 byte không được phát, 95/128 lệnh bị từ chối |
+| 230400 | 11655 byte/s | 8772 byte/s | 63 byte không được phát, 63/128 lệnh bị từ chối |
+| 460800 | 15674 byte/s | 10965 byte/s | đủ 64 byte, 21930 byte/s |
+| 921600 | 18868 byte/s | 10965 byte/s | đủ 64 byte, 21930 byte/s |
+
+Khi host chờ `tx_done`, `tx` phát đủ và đúng thứ tự ở cả 4 tốc độ, kể cả khi `cts_n` bật/tắt. Khi host không chờ, lệnh ghi `TXDATA` tới giữa khung bị từ chối (E3, B6 = 0x01), còn `start_tx` tới sau khung vẫn được nhận nên `tx` phát lại byte cũ. Ở 460800 và 921600 khung ngắn hơn một lệnh SPI nên không xảy ra. Tốc độ là số đo theo cách host ghi, không phải yêu cầu của spec.
+
+Cấy lỗi vào bản copy của `src/` (mỗi lỗi một lần), ca đều FAIL: bỏ E3 cho `TXDATA`, bỏ qua `cts_n`, bỏ phần chia lẻ của `baud_gen`, SPI không trả `pslverr`, `tx_done` lên sớm ở stop bit.
 
 ## Kết quả regression và lỗi RTL đã phát hiện
 
