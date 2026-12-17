@@ -14,7 +14,7 @@ Mỗi ID trong [TESTPLAN.md](../docs/Testplan/TESTPLAN.md) có một file `tb_<i
 
 `apb_env.sv` cung cấp APB BFM, kiểm handshake và so sánh readback. `spi_env.sv` cung cấp BFM SPI mode 0 cho mức chip. `uart_peer.svh` dựng khung kỳ vọng, phát kích thích RX và kiểm chuỗi TX theo chu kỳ 25 MHz. Các fixture `baud_env.sv`, `regs_env.sv` và `spi_unit_env.sv` kiểm riêng hành vi cần quan sát ở cổng unit.
 
-## Chạy từ thư mục gốc của repo (`I2C_APB_UART_product/`)
+## Chạy từ thư mục gốc của repo (`SPI_APB_UART_product/`)
 
 ```powershell
 python -I -X utf8 tb/run.py --list
