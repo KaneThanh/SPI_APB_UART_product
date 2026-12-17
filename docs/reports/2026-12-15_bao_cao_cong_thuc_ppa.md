@@ -99,19 +99,22 @@ Nếu mạch ngoài cần **8 ns cố định mỗi phía**, mọi nhóm đều 
 1. **Fmax của một layout có sẵn:** giữ netlist và SPEF, giảm chu kỳ trong SDC, chạy lại STA đến khi WS = 0.
 2. **Fmax của thiết kế:** giảm `CLOCK_PERIOD`, chạy lại toàn bộ flow để công cụ tối ưu cho tốc độ, rồi áp dụng cách 1 cho layout mới.
 
-Kết quả quét với cấu hình v3.0 (công suất TT/nom tại chính tần số đặt):
+Kết quả quét với cấu hình v4.0, đo ngày 17/12/2026 (công suất vectorless TT/nom tại chính tần số đặt). Lượt 40 ns tái lập đúng số của layout v4.0.
 
 | Top | `CLOCK_PERIOD` (ns) | WS setup (ns) | Diện tích (µm²) | Công suất (µW) | Fmax của layout đó |
 |---|---:|---:|---:|---:|---:|
-| Wrapper | 40 | +21,964 | 11 561,1 | 338,0 | 69,8 MHz |
-| Wrapper | 14 | +0,427 | 11 571,1 | 966,4 | — |
-| Wrapper | 10 | −0,177 | 11 710,0 | 1 352,9 | **98,2 MHz** |
-| APB | 40 | +15,244 | 10 221,1 | 305,8 | 67,5 MHz |
-| APB | 20 | +3,244 | 10 221,1 | 611,6 | 67,5 MHz |
-| APB | 14 | −0,125 | 10 234,8 | 874,4 | — |
-| APB | 10 | −0,215 | 10 400,0 | 1 230,7 | **96,5 MHz** |
+| Wrapper | 40 | +21,945 | 10 950,5 | 317,4 | 81,7 MHz |
+| Wrapper | 20 | +7,779 | 10 950,5 | 636,2 | 81,8 MHz |
+| Wrapper | 14 | +1,550 | 10 956,8 | 907,0 | 80,3 MHz |
+| Wrapper | 10 | −0,355 | 10 985,5 | 1 270,2 | **96,6 MHz** |
+| APB | 40 | +16,628 | 9 788,1 | 288,8 | 81,4 MHz |
+| APB | 20 | +4,628 | 9 788,1 | 577,5 | 81,4 MHz |
+| APB | 14 | +1,028 | 9 788,1 | 825,0 | 81,4 MHz |
+| APB | 10 | −0,271 | 9 841,9 | 1 154,4 | **95,7 MHz** |
 
-Các lượt tối ưu lại v3.0 ở 10 ns cho Fmax gần 100 MHz với diện tích tăng dưới 2% so với v3.0 ở 40 ns. Hai lượt này đều trượt setup tại 10 ns. Tuy nhiên đặc tả cố định `pclk` ở 25 MHz, và đặc tả ghi pad Tiny Tapeout chỉ cho khoảng 66 MHz. Bảng BAUD cũng phải tính lại nếu đổi tần số.
+Cả hai top đạt setup và hold ở 14 ns (71,4 MHz). Ở 10 ns, cả hai đều trượt setup. Layout 10 ns có Fmax khoảng 96 MHz với diện tích tăng dưới 1% so với 40 ns. Với cấu hình v3.0, layout 10 ns đạt 98,2 MHz (wrapper) và 96,5 MHz (APB). Vì vậy v4.0 có Fmax cao hơn v3.0 ở layout 40 ns, nhưng thấp hơn một chút khi ép flow chạy ở 10 ns.
+
+Đặc tả cố định `pclk` ở 25 MHz và ghi pad Tiny Tapeout chỉ cho khoảng 66 MHz. Bảng BAUD cũng phải tính lại nếu đổi tần số.
 
 ### 3.3. Throughput và latency
 
@@ -174,7 +177,9 @@ Activity mặc định chỉ là giả định. Để có số gần thực tế
 |---|---:|---:|
 | Vectorless | 338,04 | 317,41 |
 | VCD của `flow_sta_layout/ppa/workload.sv` (SPI và loopback 4 byte) | 317,84 | **296,53** |
-| VCD khi nhàn rỗi, chỉ có clock chạy | 304,0 | Chưa có số liệu |
+| VCD khi nhàn rỗi, chỉ có clock chạy | 304,02 | **283,96** |
+
+Ở v4.0, 95,8% công suất vẫn tiêu thụ khi chip không làm gì. Phần này là cây clock và FF. Hoạt động UART và SPI chỉ thêm 12,6 µW.
 
 Cùng workload, công suất wrapper giảm 6,7%. Với 8N1 ở 115 200 baud, năng lượng ước tính trong một khung UART là 296,53 µW × 86,8 µs ≈ **25,74 nJ** (v3.0 khoảng 27,59 nJ). Phép tính này chưa tính thời gian truyền lệnh SPI. APB chưa có kết quả VCD.
 
