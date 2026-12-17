@@ -1,6 +1,6 @@
 # Báo cáo: công thức tính PPA, cách lấy thông số và hướng tối ưu
 
-**Ngày 15/12/2026 · RTL v2.0 · Đối chứng: layout v3.0 · Sky130 HD · `pclk` 25 MHz (40 ns)**
+**Cập nhật 17/12/2026 · RTL v2.0 · Layout v4.0 sau route · Đối chứng v3.0 · Sky130 HD · `pclk` 25 MHz (40 ns)**
 
 ## 1. Kết luận
 
@@ -11,25 +11,25 @@
 "CTS_CLK_BUFFERS": ["sky130_fd_sc_hd__clkbuf_4", "sky130_fd_sc_hd__clkbuf_2"]
 ```
 
-| Chỉ số | Wrapper v3.0 | Wrapper đề xuất | APB v3.0 | APB đề xuất |
+| Chỉ số | Wrapper v3.0 | Wrapper v4.0 | APB v3.0 | APB v4.0 |
 |---|---:|---:|---:|---:|
 | Fmax, SS/Max RC (MHz) | 69,8 | **81,7** (+17%) | 67,5 | **81,4** (+21%) |
-| Công suất TT/nom, 25 MHz (µW) | 338,0 | **317,4** (−6,1%) | 305,8 | **288,8** (−5,5%) |
+| Công suất TT/nom, 25 MHz (µW) | 338,04 | **317,41** (−6,1%) | 305,79 | **288,77** (−5,6%) |
 | Diện tích standard cell (µm²) | 11 561,1 | **10 950,5** (−5,3%) | 10 221,1 | **9 788,1** (−4,2%) |
-| FoM = P × T_min × A (tương đối, nhỏ hơn là tốt) | 1,000 | **0,760** | 1,000 | **0,751** |
+| FoM = P × T_min × A (tương đối, nhỏ hơn là tốt) | 1,000 | **0,760** | 1,000 | **0,750** |
 
-**Cập nhật 16/12/2026:** cấu hình này đã được áp dụng thành [layout v4.0](../layout/BAO_CAO_LAYOUT_v4.0.md) và đạt `make signoff` ở cả hai top. Chưa chạy GLS có SDF. Số liệu dưới đây là của layout cục bộ, có plugin chia gốc clock. GitHub Actions không nạp plugin này (báo cáo v4.0, mục 5.2). Điểm yếu cần cân nhắc: biên slew nhỏ nhất của wrapper giảm từ 0,10 xuống 0,01 ns (mục 6.3).
+Cả hai top của [layout v4.0](../layout/BAO_CAO_LAYOUT_v4.0.md) đã đạt `make signoff` ở 25 MHz. Bảng dùng công suất vectorless và kết quả chạy cục bộ có plugin chia gốc clock. GitHub Actions không nạp plugin này (báo cáo v4.0, mục 5.2). Biên slew nhỏ nhất của wrapper giảm từ 101,1 xuống 14,2 ps (mục 6.3).
 
 ## 2. Các file chứa thông số
 
-`<RUN>` là `runs/wokwi` với wrapper, hoặc `flow_sta_layout/librelane_apb_uart/runs/<tag>` với APB. `<STA>` là `<RUN>/58-openroad-stapostpnr`; số bước có thể đổi theo phiên bản LibreLane.
+`<RUN>` là `runs/wokwi` với wrapper, hoặc `flow_sta_layout/librelane_apb_uart/runs/RUN_2026-12-16_00-01-23` với APB. `<STA>` là `<RUN>/58-openroad-stapostpnr`; số bước có thể đổi theo phiên bản LibreLane.
 
 | Ký hiệu | Ý nghĩa | Lấy ở đâu |
 |---|---|---|
-| T_clk | Chu kỳ ràng buộc | `CLOCK_PERIOD` trong `src/config.json` |
+| T_clk | Chu kỳ ràng buộc | `CLOCK_PERIOD` trong `src/config.json` (wrapper) hoặc `flow_sta_layout/librelane_apb_uart/config.json` (APB) |
 | WS_setup, WS_hold | Slack xấu nhất mọi corner | `<RUN>/final/metrics.json`: `timing__setup__ws`, `timing__hold__ws` |
 | WS_r2r | Slack setup xấu nhất reg→reg | `metrics.json`: `timing__setup_r2r__ws` |
-| Đường tới hạn | Điểm đầu, điểm cuối, từng cell | `<STA>/max_ss_100C_1v60/max.rpt` |
+| Đường setup theo nhóm | Điểm đầu, điểm cuối, từng cell | `<STA>/max_ss_100C_1v60/max.rpt` |
 | P theo nhóm | Clock, Sequential, Combinational, Leakage | `<STA>/nom_tt_025C_1v80/power.rpt` |
 | A_cell | Diện tích standard cell, không gồm filler | `metrics.json`: `design__instance__area__stdcell` |
 | A_core, A_die | Diện tích core và die | `metrics.json`: `design__core__area`, `design__die__area` |
@@ -37,12 +37,13 @@
 | N_FF | Số flip-flop | `metrics.json`: `design__instance__count__class:sequential_cell` |
 | Vi phạm điện | Slew, cap, fanout | `metrics.json`: `design__max_{slew,cap,fanout}_violation__count` |
 
-`power__total` trong `metrics.json` **không** dùng để báo cáo công suất điển hình: nó là giá trị lớn nhất trong các corner (397,8 µW với wrapper), không phải TT/nom (338,0 µW).
+`power__total` trong `metrics.json` lấy mức lớn nhất qua các corner, lần lượt là 373,79 và 339,73 µW cho wrapper và APB v4.0. Để so sánh ở TT/nom, lấy dòng `Total` trong `power.rpt` của corner này và nhân với 10⁶ để đổi W sang µW.
 
 Lệnh lấy nhanh, chạy từ thư mục gốc:
 
 ```bash
 RUN=runs/wokwi
+# RUN=flow_sta_layout/librelane_apb_uart/runs/RUN_2026-12-16_00-01-23
 python3 - "$RUN" <<'PY'
 import glob, json, sys
 run = sys.argv[1]
@@ -59,10 +60,11 @@ PY
 
 ### 3.1. Fmax
 
-Điều kiện setup của một đường là `T_clk ≥ T_trễ`. Vì vậy:
+Giữ nguyên netlist, SPEF và uncertainty. Với mỗi nhóm đường, tìm chu kỳ làm setup slack nhỏ nhất của nhóm bằng 0.
 
 ```
-Fmax = 1 / T_min
+T_min = max(T_reg→reg, T_input→reg, T_reg→output, T_input→output)
+Fmax (MHz) = 1000 / T_min (ns)
 ```
 
 T_min là giá trị lớn nhất trong các loại đường sau. Flow đặt I/O delay bằng 20% chu kỳ, nên 8 ns ở 40 ns sẽ co lại khi giảm chu kỳ. Mỗi loại đường có công thức riêng:
@@ -75,19 +77,22 @@ T_min là giá trị lớn nhất trong các loại đường sau. Flow đặt I
 
 WS là slack của đúng loại đường đó ở corner chậm nhất, `max_ss_100C_1v60`.
 
-**Ví dụ, wrapper v3.0**
+**Kết quả v4.0 sau route ở T_clk = 40 ns**
 
-- reg→reg: 40 − 25,685 = 14,32 ns.
-- input→output (`ui_in[2]`→`uo_out[2]`): 40 − 21,964/0,6 = 3,39 ns.
-- T_min = 14,32 ns, Fmax = **69,8 MHz**. Đường có slack nhỏ nhất ở 40 ns không phải là đường giới hạn Fmax.
+Bảng dùng slack nhỏ nhất của từng nhóm trong `max.rpt`. Các phép tính dùng số liệu gốc trước khi làm tròn.
 
-**Ví dụ, APB v3.0**
+| Nhóm đường | Wrapper WS (ns) | Wrapper T_min (ns) | APB WS (ns) | APB T_min (ns) |
+|---|---:|---:|---:|---:|
+| reg→reg | 27,764297 | **12,2357** | 28,151199 | 11,8488 |
+| input→reg | 26,548851 | 6,8139 | 22,908953 | 11,3638 |
+| reg→output | 27,645079 | 5,4437 | 28,716240 | 4,1047 |
+| input→output | 21,945045 | 3,4249 | 16,627676 | **12,2872** |
 
-- input→output (`paddr[8]`→`prdata[12]`): 40 − 15,244/0,6 = 14,59 ns.
-- input→reg (`pstrb[0]`→`_1123_`): slack 0,153 ns ở T = 15 ns, nên T_min = 15 − 0,153/0,8 = 14,81 ns.
-- T_min = 14,81 ns, Fmax = **67,5 MHz**.
+**Wrapper.** Ở 40 ns, đường `ui_in[2]` → `uo_out[2]` có slack nhỏ nhất. Khi giảm chu kỳ 1 ns, slack của đường này chỉ giảm 0,6 ns vì hai phía I/O cùng giảm delay. Slack reg→reg giảm đủ 1 ns và về 0 trước trên đường `_1290_` → `_1229_`. Do đó T_min = 40 − 27,764297 ≈ **12,24 ns**, tương ứng **81,7 MHz**.
 
-Nếu mạch ngoài thật sự cần 8 ns cố định mỗi phía thì không được co I/O delay. Khi đó T_min = T_clk − WS cho mọi đường: 18,04 ns (55 MHz) với wrapper và 24,76 ns (40 MHz) với APB.
+**APB.** Top này đưa bus APB trực tiếp ra các cổng, còn wrapper nối bus với `spi2apb` bên trong. Đường đọc tổ hợp `paddr[6]` → `prdata[3]` chỉ có 60% chu kỳ và cần T_min = 40 − 16,627676 / 0,6 ≈ **12,29 ns**, tương ứng **81,4 MHz**. Giá trị này lớn hơn mức 11,85 ns của reg→reg. Ở APB v3.0, nhóm giới hạn là input→reg với T_min 14,81 ns.
+
+Nếu mạch ngoài cần **8 ns cố định mỗi phía**, mọi nhóm đều dùng T_min = T_clk − WS. Khi đó wrapper v4.0 cần 18,05 ns (55,4 MHz) và APB v4.0 cần 23,37 ns (42,8 MHz).
 
 ### 3.2. Hai mức Fmax cần phân biệt
 
@@ -106,7 +111,7 @@ Kết quả quét với cấu hình v3.0 (công suất TT/nom tại chính tần
 | APB | 14 | −0,125 | 10 234,8 | 874,4 | — |
 | APB | 10 | −0,215 | 10 400,0 | 1 230,7 | **96,5 MHz** |
 
-Thiết kế có thể đạt gần 100 MHz với diện tích tăng dưới 2%. Tuy nhiên đặc tả cố định `pclk` ở 25 MHz, và đặc tả ghi pad Tiny Tapeout chỉ cho khoảng 66 MHz. Bảng BAUD cũng phải tính lại nếu đổi tần số.
+Các lượt tối ưu lại v3.0 ở 10 ns cho Fmax gần 100 MHz với diện tích tăng dưới 2% so với v3.0 ở 40 ns. Hai lượt này đều trượt setup tại 10 ns. Tuy nhiên đặc tả cố định `pclk` ở 25 MHz, và đặc tả ghi pad Tiny Tapeout chỉ cho khoảng 66 MHz. Bảng BAUD cũng phải tính lại nếu đổi tần số.
 
 ### 3.3. Throughput và latency
 
@@ -146,31 +151,32 @@ E_chu_kỳ    = P / f
 E_ký_tự     = P × T_UART
 ```
 
-Wrapper v3.0, TT/nom, activity mặc định:
+Công suất vectorless v4.0 tại TT/nom, 25 MHz. Cột tổng đã bao gồm leakage (wrapper 0,0089 µW, APB 0,0126 µW).
 
-| Nhóm | Internal (µW) | Switching (µW) | Tổng (µW) | Tỷ lệ |
-|---|---:|---:|---:|---:|
-| Sequential (165 FF) | 172,98 | 9,78 | 182,76 | 54,1% |
-| Clock | 73,07 | 65,60 | 138,67 | 41,0% |
-| Combinational | 10,56 | 6,05 | 16,61 | 4,9% |
-| Leakage (đã gồm ở trên) | | | 0,009 | 0,003% |
-| **Tổng** | 256,61 | 81,42 | **338,04** | 100% |
+| Top | Nhóm | Internal (µW) | Switching (µW) | Tổng (µW) | Tỷ lệ |
+|---|---|---:|---:|---:|---:|
+| Wrapper | Sequential (165 FF) | 173,04 | 9,47 | 182,51 | 57,5% |
+| Wrapper | Clock | 54,01 | 64,59 | 118,61 | 37,4% |
+| Wrapper | Combinational | 10,55 | 5,74 | 16,29 | 5,1% |
+| Wrapper | **Tổng** | 237,60 | 79,80 | **317,41** | 100% |
+| APB | Sequential (126 FF) | 132,50 | 6,64 | 139,14 | 48,2% |
+| APB | Clock | 36,17 | 44,97 | 81,15 | 28,1% |
+| APB | Combinational | 34,43 | 34,04 | 68,48 | 23,7% |
+| APB | **Tổng** | 203,10 | 85,65 | **288,77** | 100% |
 
-Kiểm tra ngược: C_clk = 65,60 µW / (1,8² × 25 MHz) ≈ 0,81 pF. E_chu_kỳ = 338,04 µW / 25 MHz = 13,5 pJ.
+Với wrapper, C_clk ≈ 64,59 µW / (1,8² × 25 MHz) ≈ 0,80 pF. Năng lượng mỗi chu kỳ là 317,41 µW / 25 MHz ≈ 12,70 pJ với wrapper và 11,55 pJ với APB.
 
 ### 4.2. Vectorless và VCD
 
 Activity mặc định chỉ là giả định. Để có số gần thực tế hơn, mô phỏng netlist sau route, ghi VCD rồi nạp vào OpenSTA:
 
-| Wrapper v3.0, TT/nom | Công suất (µW) |
-|---|---:|
-| Vectorless, từ LibreLane | 338,0 |
-| VCD của `ppa/workload.sv` (SPI và loopback 4 byte) | **317,8** |
-| VCD khi nhàn rỗi, chỉ có clock chạy | **304,0** |
+| Wrapper ở TT/nom, 25 MHz | v3.0 (µW) | v4.0 (µW) |
+|---|---:|---:|
+| Vectorless | 338,04 | 317,41 |
+| VCD của `flow_sta_layout/ppa/workload.sv` (SPI và loopback 4 byte) | 317,84 | **296,53** |
+| VCD khi nhàn rỗi, chỉ có clock chạy | 304,0 | Chưa có số liệu |
 
-**95,7% công suất vẫn tiêu thụ khi chip không làm gì.** Phần này là cây clock và chân CLK của FF. Trung bình mỗi FF tốn 304,0 / 165 ≈ 1,84 µW, gồm cả phần cây clock chia đều. Hoạt động UART và SPI chỉ thêm 13,8 µW.
-
-Với VCD hoạt động, E_ký_tự = 317,8 µW × 86,8 µs ≈ **27,6 nJ** ở 115 200 baud. Cấu hình đề xuất đo cùng cách được 296,5 µW (−6,7%) và 25,7 nJ.
+Cùng workload, công suất wrapper giảm 6,7%. Với 8N1 ở 115 200 baud, năng lượng ước tính trong một khung UART là 296,53 µW × 86,8 µs ≈ **25,74 nJ** (v3.0 khoảng 27,59 nJ). Phép tính này chưa tính thời gian truyền lệnh SPI. APB chưa có kết quả VCD.
 
 Cách chạy:
 
@@ -189,15 +195,21 @@ Gate count    = A_cell / A_NAND2        A_NAND2 = 3,7536 µm² (nand2_1)
 A_FF / FF     = A_sequential / N_FF
 ```
 
-Wrapper v3.0: Utilization = 11 561,1 / 16 493,3 = 70,1%. Gate count ≈ 3 080 GE. Mỗi FF trung bình 23,8 µm².
-
-| Thành phần | Diện tích (µm²) | Tỷ lệ |
+| Chỉ số v4.0 | Wrapper | APB |
 |---|---:|---:|
-| Tổ hợp nhiều đầu vào | 6 018,3 | 52,1% |
-| Flip-flop | 3 930,0 | 34,0% |
-| Buffer sửa timing và slew | 673,1 | 5,8% |
-| Clock buffer | 498,0 | 4,3% |
-| Tap, inverter, buffer, antenna | 441,7 | 3,8% |
+| A_cell (µm²) | 10 950,5 | 9 788,1 |
+| A_core (µm²) | 16 493,3 | 20 299,5 |
+| Utilization | 66,39% | 48,22% |
+| Gate count (GE) | 2 917 | 2 608 |
+| Diện tích trung bình mỗi FF (µm²) | 23,8 | 23,9 |
+
+| Thành phần | Wrapper (µm²) | APB (µm²) |
+|---|---:|---:|
+| Tổ hợp nhiều đầu vào | 5 571,6 | 5 154,9 |
+| Flip-flop | 3 930,0 | 3 015,4 |
+| Buffer sửa timing và slew | 643,1 | 883,3 |
+| Clock buffer | 375,4 | 237,7 |
+| Tap, inverter, buffer, antenna | 430,4 | 496,7 |
 
 Die của wrapper cố định là một tile 1×1 (161,00 × 111,52 µm). Giảm A_cell không giảm kích thước chip, chỉ tạo thêm chỗ cho đi dây hoặc tính năng.
 
@@ -209,7 +221,12 @@ Die của wrapper cố định là một tile 1×1 (161,00 × 111,52 µm). Giả
 FoM = (P / P₀) × (T_min / T_min₀) × (A / A₀)
 ```
 
-P đo ở cùng 25 MHz. Chỉ số này coi ba yếu tố quan trọng như nhau. Nếu môn học có trọng số riêng, dùng `(P/P₀)^a × (T/T₀)^b × (A/A₀)^c`. Chỉ xét phương án có WS ≥ 0 ở mọi corner, không vi phạm điện, DRC và LVS sạch, LEC đạt.
+Mỗi top dùng v3.0 của chính nó làm mốc. Với công suất vectorless TT/nom ở 25 MHz, ta có
+
+- Wrapper ≈ (317,41 / 338,04) × (12,2357 / 14,3151) × (10 950,5 / 11 561,1) ≈ **0,760**.
+- APB ≈ (288,77 / 305,79) × (12,2872 / 14,81) × (9 788,1 / 10 221,1) ≈ **0,750**.
+
+Chỉ số này coi ba yếu tố quan trọng như nhau. Nếu môn học có trọng số riêng, dùng `(P/P₀)^a × (T/T₀)^b × (A/A₀)^c`. Chỉ xét phương án có WS ≥ 0 ở mọi corner, không vi phạm điện, DRC và LVS sạch, LEC đạt.
 
 ### 6.2. Kết quả thử cấu hình
 
@@ -223,24 +240,24 @@ Mọi lượt dùng cùng RTL, SDC và chu kỳ 40 ns. Lượt đối chứng t�
 | `AREA 3` | 12 816,0 / 353,1 | 11 499,8 / 496,2 | Nhanh hơn nhưng lớn, tốn điện |
 | Biên slew repair 10% | 11 508,5 / 337,8 | 10 203,5 / 306,3 | Loại: 43 và 22 vi phạm slew |
 | Bỏ buffer đầu vào | 11 513,5 / 337,7 | 9 880,7 / 303,4 | Lợi chủ yếu ở APB |
-| **`AREA 2` + clock buffer 4/2** | **10 950,5 / 317,4** | **9 788,1 / 288,8** | **Đề xuất** |
+| **`AREA 2` + clock buffer 4/2** | **10 950,5 / 317,4** | **9 788,1 / 288,8** | **v4.0** |
 | Như trên + bỏ buffer đầu vào | 10 900,5 / 318,1 | 9 452,8 / 283,7 | Phương án mạnh hơn cho APB |
 
 Clock buffer nhỏ hơn giảm công suất clock của wrapper từ 138,7 xuống 118,6 µW, và của APB từ 98,4 xuống 81,2 µW. `AREA 2` giảm diện tích logic và tình cờ rút ngắn đường tới hạn.
 
 Phương án bỏ buffer đầu vào để mạch ngoài lái trực tiếp các cổng bên trong. Vì vậy báo cáo không chọn nó làm mặc định. Phương án này chưa chạy `make signoff`.
 
-### 6.3. Rủi ro của cấu hình đề xuất
+### 6.3. Rủi ro của layout v4.0
 
-- **Biên slew wrapper rất mỏng:** chân `_0993_/A` còn 0,01 ns so với giới hạn 0,75 ns ở SS/Max RC. Vẫn đạt, nhưng một thay đổi RTL nhỏ có thể gây vi phạm. APB còn 0,12 ns.
-- **Biên hold:** +0,038 ns (wrapper) và +0,039 ns (APB), tốt hơn v3.0 một chút.
+- **Biên slew wrapper rất mỏng:** chân `_0993_/A` còn 14,2 ps so với giới hạn 0,75 ns ở SS/Max RC. Vẫn đạt, nhưng một thay đổi RTL nhỏ có thể gây vi phạm. APB còn 115,7 ps.
+- **Biên hold:** +0,0380 ns (wrapper) và +0,0389 ns (APB), tốt hơn v3.0 một chút.
 - **Chưa kiểm tra:** GLS có SDF và 108 test ẩn trên netlist mới. Precheck Tiny Tapeout cục bộ, 20 test công khai (không SDF) và workload loopback đã đạt.
-- **Fmax** được quét setup ở corner SS/Max RC. Hold của layout đề xuất chỉ được kiểm ở 40 ns.
+- **Fmax** được quét setup ở corner SS/Max RC. Hold của layout v4.0 chỉ được kiểm ở 40 ns.
 
 ### 6.4. Thứ tự nên làm
 
 1. Chạy GLS có SDF cho layout v4.0. Hai khóa ở mục 1 đã nằm trong hai file cấu hình.
-2. Muốn giảm công suất thêm, nhắm vào cây clock và số FF. Logic tổ hợp chỉ chiếm 4,9%. Mỗi FF bỏ được tiết kiệm khoảng 24 µm². Mức 1,84 µW/FF là cận trên, vì cây clock không co đều theo số FF: báo cáo v3.0 mục 4.1 cho thấy bỏ 8 FF mà công suất vẫn tăng.
+2. Với wrapper v4.0, cây clock và nhóm sequential chiếm tổng cộng 94,9% công suất vectorless. Ưu tiên đánh giá hai nhóm này. Mỗi FF chiếm trung bình 23,8 µm². Cần đo lại công suất sau khi thay đổi số FF vì tải và cấu trúc cây clock cũng thay đổi.
 3. Không dùng clock gating: REQ-RTL-01 cấm clock sinh từ logic.
 4. Không tăng `pclk` chỉ để có Fmax đẹp. Công suất tăng tỷ lệ với f, còn throughput UART không đổi ở cùng baud.
 5. Muốn tăng throughput hệ thống, giảm số lệnh SPI mỗi ký tự hoặc thêm FIFO. Cả hai thay đổi giao diện hoặc đặc tả và làm tăng số FF, nên phải đánh đổi với P và A.
