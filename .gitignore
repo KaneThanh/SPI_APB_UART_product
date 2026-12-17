@@ -56,3 +56,7 @@ draft.md
 # GLS: gói netlist và thư mục chạy
 flow_sta_layout/gls/pkg/
 flow_sta_layout/gls/run_q25/
+
+# Local-only
+apb_uart_v2.0_baud-b_layout.zip
+plans/Ke_hoach_slides_TinyTappo_UART.md
