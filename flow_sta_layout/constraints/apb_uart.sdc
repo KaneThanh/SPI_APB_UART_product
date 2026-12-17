@@ -3,8 +3,9 @@
 #   clock 40 ns (25 MHz), transition 0,15 ns, uncertainty 0,25 ns; trễ vào/ra 8 ns = 20 % chu kỳ trên mọi cổng
 #   (trừ clock); tải ra 0,0334 pF; driving cell sky130_fd_sc_hd__inv_2/Y; derate ±5 %; max transition 0,75 ns,
 #   max cap 0,2 pF, max fanout 10. Clock lý tưởng, không có false path. Chỉ khác tt_wrapper.sdc ở tên cổng.
-# Dùng cho STA trước P&R: make synth sta TOP=apb_uart. Harden apb_uart (librelane_apb_uart) dùng SDC mặc định
-# của LibreLane, cho cùng các giá trị này.
+# Riêng các chân APB có thêm trễ vào tối thiểu 0,25 ns để kiểm tra hold khi tín hiệu đổi ngay tại sườn pclk (v4.1).
+# Dùng cho STA trước P&R (make synth sta TOP=apb_uart) và sau P&R (make sta_post). Harden dùng
+# librelane_apb_uart/apb_uart.sdc, cho cùng các giá trị này.
 ###############################################################################
 # Timing Constraints
 ###############################################################################
@@ -197,6 +198,7 @@ set_driving_cell -lib_cell sky130_fd_sc_hd__inv_2 -pin {Y} -input_transition_ris
 set_driving_cell -lib_cell sky130_fd_sc_hd__inv_2 -pin {Y} -input_transition_rise 0.0000 -input_transition_fall 0.0000 [get_ports {pwdata[31]}]
 set_driving_cell -lib_cell sky130_fd_sc_hd__inv_2 -pin {Y} -input_transition_rise 0.0000 -input_transition_fall 0.0000 [get_ports {rx}]
 set_driving_cell -lib_cell sky130_fd_sc_hd__inv_2 -pin {Y} -input_transition_rise 0.0000 -input_transition_fall 0.0000 [get_ports {cts_n}]
+set_input_delay -min 0.2500 -clock [get_clocks {pclk}] [get_ports {psel penable pwrite paddr[*] pstrb[*] pwdata[*]}]
 set_timing_derate -early 0.9500
 set_timing_derate -late 1.0500
 ###############################################################################

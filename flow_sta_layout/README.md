@@ -120,11 +120,12 @@ I/O paths use a budget of 8 ns (20 % of the period) on each side. That is an ass
 | `Makefile` | all targets; `make help` |
 | `synth/synth.tcl` | Yosys synthesis (student kit copy) |
 | `constraints/tt_wrapper.sdc` | SDC for `tt_um_hust_apb_uart` (student kit copy = LibreLane default values) |
-| `constraints/apb_uart.sdc` | same values for `apb_uart` |
+| `constraints/apb_uart.sdc` | same values for `apb_uart`, plus a 0.25 ns minimum input delay on the APB pins |
 | `sta/sta.tcl` | pre-layout OpenSTA, one corner (student kit copy) |
 | `sta/sta_post.tcl` | post-layout OpenSTA with SPEF, propagated clock |
 | `librelane_tt/config.json` | Tiny Tapeout `src/config.json` |
 | `librelane_apb_uart/config.json` | LibreLane config for `apb_uart` alone |
+| `librelane_apb_uart/apb_uart.sdc` | `base.sdc` plus the same minimum input delay, used by `make harden_apb` |
 | `lec/run_eqy.sh` | eqy equivalence check |
 | `gls/run_gls.sh` | Questa/ModelSim GLS with SDF |
 | `signoff/collect_metrics.py` | sign-off table from `metrics.json` |
@@ -134,12 +135,12 @@ Outputs go to `out/<TOP>/` (`make clean` removes `out/`).
 
 ## 5. Constraint model
 
-Both SDC files hold LibreLane's default sky130 values. The LibreLane configs set no SDC of their own, so the flow uses LibreLane's `base.sdc`. That file has the same values and switches the clock to propagated after CTS. This is the same setup the committee's common configuration uses.
+Both SDC files hold LibreLane's default sky130 values. The wrapper config sets no SDC of its own, so the flow uses LibreLane's `base.sdc`. `apb_uart` adds a 0.25 ns minimum input delay on the APB pins, so hold is checked for inputs that change at the `pclk` edge, as in GLS. That file has the same values and switches the clock to propagated after CTS. This is the same setup the committee's common configuration uses.
 
 | Item | Value |
 |---|---|
 | Clock | 40 ns (25 MHz), transition 0.15 ns, uncertainty 0.25 ns (setup and hold), ideal before layout |
-| I/O delay | 8 ns = 20 % of the period, every port except the clock |
+| I/O delay | 8 ns = 20 % of the period, every port except the clock; `apb_uart` APB inputs: 0.25 ns minimum |
 | Environment | driver `inv_2`, load 0.0334 pF, derate ±5 % |
 | Design rules | max transition 0.75 ns, max cap 0.2 pF, max fanout 10 |
 | Exceptions | none |

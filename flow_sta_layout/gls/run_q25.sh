@@ -31,9 +31,9 @@ V=$P/pdk/sky130A/libs.ref/sky130_fd_sc_hd/verilog
 
 # 3) tắt timing check ở flip-flop đồng bộ tầng 1 (Q nối *meta_q)
 : > "$OUT/tc.do"
-SDF=
+SDF=()
 if [ $C != none ]; then
-  SDF="-sdftyp /tb_top/dut=$P/sdf/nom_$COND/apb_uart__nom_$COND.sdf"
+  SDF=(-sdftyp "/tb_top/dut=$P/sdf/nom_$COND/apb_uart__nom_$COND.sdf")
   awk '/^[ \t]*sky130_fd_sc_hd__[a-z0-9_]+[ \t]+[^ \t(]+/{inst=$2; ok=1}
        ok && /\.Q\(.*meta_q/{print "tcheck_set {/tb_top/dut/" inst "} ALL OFF"; ok=0}
        /\);[ \t]*$/{ok=0}' "$PKG/apb_uart.nl.v" > "$OUT/tc.do"
@@ -49,7 +49,7 @@ np=0; nf=0
 for t in $TESTS; do
   if grep -q "^$t,.*,PASS," "$OUT/summary.csv"; then np=$((np+1)); continue; fi
   d=$OUT/$t; mkdir -p "$d"; echo 2 > "$d/sim.status"; ts=$(date +%s)
-  (cd "$d" && "$Q/vsim" -c -quiet -nocvg -suppress 2685,2718 $SDF -lib "$W" tb_opt +TEST=$t +SEED=$SEED \
+  (cd "$d" && "$Q/vsim" -c -quiet -nocvg -suppress 2685,2718 "${SDF[@]}" -lib "$W" tb_opt +TEST=$t +SEED=$SEED \
      -do "onfinish stop; do {$TCDO}; run -all; quit -code [exec cat sim.status]" > sim.log 2>&1)
   rc=$?; sec=$(( $(date +%s) - ts ))
   er=$(sed -nE 's/^# (PASS|FAIL) [^ ]+ checks=[0-9]+ errors=([0-9]+).*/\2/p' "$d/sim.log" | tail -1)
