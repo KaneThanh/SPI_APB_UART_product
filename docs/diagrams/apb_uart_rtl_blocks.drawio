@@ -470,10 +470,7 @@
         <mxCell id="q3-srx" value="u_sync_rx" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;verticalAlign=top;fontStyle=1;spacingTop=2;" vertex="1" parent="1">
           <mxGeometry x="1600" y="522" width="120" height="62" as="geometry" />
         </mxCell>
-        <mxCell id="q3-or" value="OR" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;fontSize=10;fontStyle=1;arcSize=40;" vertex="1" parent="1">
-          <mxGeometry x="1060" y="158" width="44" height="24" as="geometry" />
-        </mxCell>
-        <mxCell id="q3-i_psel" value="psel" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
+<mxCell id="q3-i_psel" value="psel" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="20" y="112" width="90" height="20" as="geometry" />
         </mxCell>
         <mxCell id="q3-i_penable" value="penable" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
@@ -527,7 +524,7 @@
         <mxCell id="q3-p_rx" value="rx" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1800" y="553" width="140" height="18" as="geometry" />
         </mxCell>
-        <mxCell id="q3-nt" value="u_baud_tx.clr = tx_baud_clr | srst (cổng OR);  u_baud_rx.clr = rx_baud_clr (uart_rx đã OR srst bên trong).  Nhánh dọc bên trái u_baud_* là các net dùng chung tới cả TX và RX." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;" vertex="1" parent="1">
+        <mxCell id="q3-nt" value="u_baud_tx.clr = tx_baud_clr, u_baud_rx.clr = rx_baud_clr (nối thẳng, không OR srst: sau srst hai FSM về IDLE nên en = 0, frame sau clr lại).  Nhánh dọc bên trái u_baud_* là các net dùng chung tới cả TX và RX." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;" vertex="1" parent="1">
           <mxGeometry x="250" y="930" width="1400" height="24" as="geometry" />
         </mxCell>
         <mxCell id="q3-regs_L_psel" value="psel" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;spacingLeft=4;" vertex="1" parent="1">
@@ -880,20 +877,10 @@
         <mxCell id="q3-e33" value="tx_baud_en (1 bit)" style="endArrow=block;endFill=1;endSize=5;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#333333;exitX=0.0000;exitY=0.2171;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.6286;entryDx=0;entryDy=0;" edge="1" parent="1" source="q3-tx" target="q3-btx">
           <mxGeometry x="0.0000" relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="q3-e34" value="tx_baud_clr (1 bit)" style="endArrow=block;endFill=1;endSize=5;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#333333;exitX=0.0000;exitY=0.2961;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="q3-tx" target="q3-or">
+        <mxCell id="q3-e34" value="tx_baud_clr (1 bit)" style="endArrow=block;endFill=1;endSize=5;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#333333;exitX=0.0000;exitY=0.2961;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.8571;entryDx=0;entryDy=0;" edge="1" parent="1" source="q3-tx" target="q3-btx">
           <mxGeometry x="0.0000" relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="q3-e35" value="" style="endArrow=block;endFill=1;endSize=5;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#333333;exitX=0.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.8571;entryDx=0;entryDy=0;" edge="1" parent="1" source="q3-or" target="q3-btx">
-          <mxGeometry x="0.0000" relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="q3-e36" value="" style="endArrow=block;endFill=1;endSize=5;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#333333;exitX=1.0000;exitY=0.1357;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="q3-regs" target="q3-or">
-          <mxGeometry x="-0.0243" relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1082" y="194" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="q3-e37" value="rx_tick (1 bit)" style="endArrow=block;endFill=1;endSize=5;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#333333;exitX=1.0000;exitY=0.4000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.1117;entryDx=0;entryDy=0;" edge="1" parent="1" source="q3-brx" target="q3-rx">
+<mxCell id="q3-e37" value="rx_tick (1 bit)" style="endArrow=block;endFill=1;endSize=5;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#333333;exitX=1.0000;exitY=0.4000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.1117;entryDx=0;entryDy=0;" edge="1" parent="1" source="q3-brx" target="q3-rx">
           <mxGeometry x="0.0000" relative="1" as="geometry" />
         </mxCell>
         <mxCell id="q3-e38" value="rx_baud_en (1 bit)" style="endArrow=block;endFill=1;endSize=5;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#333333;exitX=0.0000;exitY=0.1755;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.6286;entryDx=0;entryDy=0;" edge="1" parent="1" source="q3-rx" target="q3-brx">
@@ -1021,7 +1008,7 @@
         <mxCell id="q4-irq" value="irq_q (FF) = (ier[0] &amp; tx_done)&lt;br&gt;| (ier[1] &amp; rx_done) | (ier[2] &amp; lỗi)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1340" y="900" width="250" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="q4-rts" value="rts_n_q (FF) = cfg_q[6] | rx_done_q&lt;br&gt;| srst_q | soft_rst_wr" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="q4-rts" value="rts_n_q (FF) ← soft_rst_wr | srst_q&lt;br&gt;| rx_dis kế tiếp | rx_valid&lt;br&gt;| (rx_done_q &amp;amp; ~rd_rx)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1340" y="990" width="250" height="60" as="geometry" />
         </mxCell>
         <mxCell id="q4-otx_data" value="tx_data" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
@@ -1353,7 +1340,7 @@
         <mxCell id="q5-txq" value="tx_q (FF), reset = 1&lt;br&gt;chọn 0 / data_bit /&lt;br&gt;parity_bit / 1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1140" y="400" width="200" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="q5-done" value="done_q (FF), reset = 1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="q5-done" value="tx_done = (state_q == IDLE)&lt;br&gt;(tổ hợp)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;arcSize=10;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1140" y="160" width="200" height="50" as="geometry" />
         </mxCell>
         <mxCell id="q5-bc" value="baud_clr = (state_q == WAIT_CTS) &amp; ~cts_n_s&lt;br&gt;baud_en = (state_q ≥ START)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=11;arcSize=10;" vertex="1" parent="1">
@@ -1554,13 +1541,13 @@
         <mxCell id="q6-data" value="data_q (8 bit FF), bit_idx_q (3 bit)&lt;br&gt;data_q[bit_idx_q] ← rx_v" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1290" y="100" width="260" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="q6-par" value="par_q, perr_q (FF)&lt;br&gt;perr = par_q ^ rx_v ^ ~parity_type" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="q6-par" value="par_q (FF): XOR data và parity bit&lt;br&gt;rx_perr = parity_en &amp;amp; (par_q ^ ~parity_type)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1290" y="210" width="260" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="q6-stop" value="stop_idx_q, ferr_q (FF)&lt;br&gt;ferr |= ~rx_v ở mỗi stop" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="q6-stop" value="stop_idx_q, ferr_q (FF)&lt;br&gt;ferr |= ~rx_v ở mỗi stop&lt;br&gt;rx_ferr = ferr_q | ~rx_v" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1290" y="320" width="260" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="q6-vb" value="busy_q, valid_q (FF)&lt;br&gt;valid_q: xung 1 chu kỳ" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="q6-vb" value="rx_busy = state_q[2] | state_q[1]&lt;br&gt;rx_valid = sample &amp;amp; last_stop &amp;amp; ~rx_dis&lt;br&gt;(tổ hợp, xung 1 chu kỳ)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;arcSize=10;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1290" y="420" width="260" height="60" as="geometry" />
         </mxCell>
         <mxCell id="q6-orx_data" value="rx_data" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
@@ -1578,7 +1565,7 @@
         <mxCell id="q6-orx_valid" value="rx_valid" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1620" y="455" width="110" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="q6-bc" value="baud_clr = srst | start&lt;br&gt;baud_en = (state_q ≠ IDLE)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=11;arcSize=10;" vertex="1" parent="1">
+        <mxCell id="q6-bc" value="baud_clr = start&lt;br&gt;baud_en = (state_q ≠ IDLE)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;fontSize=11;arcSize=10;" vertex="1" parent="1">
           <mxGeometry x="880" y="560" width="260" height="60" as="geometry" />
         </mxCell>
         <mxCell id="q6-obaud_clr" value="baud_clr" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
@@ -1587,7 +1574,7 @@
         <mxCell id="q6-obaud_en" value="baud_en" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1620" y="595" width="110" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="q6-nt" value="rx_v chưa có sẵn ở cạnh reset nên settle_q chặn start 4 chu kỳ đầu. baud_gen xóa ở cạnh start → tick 8 rơi giữa start bit, mẫu sau cách 16 tick.&lt;br&gt;Tại tick 8 nếu rx_v = 1 là glitch, về IDLE. Giữa stop cuối: valid_q = 1 và về IDLE kể cả khi frame lỗi." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;" vertex="1" parent="1">
+        <mxCell id="q6-nt" value="rx_v chưa có sẵn ở cạnh reset nên settle_q chặn start 4 chu kỳ đầu. baud_gen xóa ở cạnh start → tick 8 rơi giữa start bit, mẫu sau cách 16 tick.&lt;br&gt;Tại tick 8 nếu rx_v = 1 là glitch, về IDLE. Giữa stop cuối: rx_valid = 1 và về IDLE kể cả khi frame lỗi." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;" vertex="1" parent="1">
           <mxGeometry x="20" y="760" width="1500" height="50" as="geometry" />
         </mxCell>
         <mxCell id="q6-e0" value="rx_s (1 bit)" style="endArrow=block;endFill=1;endSize=5;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#333333;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.4000;entryDx=0;entryDy=0;" edge="1" parent="1" source="q6-irx_s" target="q6-ff">
@@ -1770,7 +1757,7 @@
         <mxCell id="q7-otick" value="tick" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="1290" y="225" width="110" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="q7-nt" value="clr = 1: cnt_q = 0, acc_q = 0.  en = 1: tick → cnt_q = 0 và acc_q = acc_sum[3:0]; không tick → cnt_q + 1.&lt;br&gt;Tick thứ k sau clr cách k·div_int + ⌊k·div_frac / 16⌋ chu kỳ pclk. Ví dụ BAUD = 0x900D (div_int = 13, div_frac = 9): 13,5625 chu kỳ/tick.&lt;br&gt;Nối trong core: TX: en = tx_baud_en, clr = tx_baud_clr | srst.  RX: en = rx_baud_en, clr = rx_baud_clr." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;" vertex="1" parent="1">
+        <mxCell id="q7-nt" value="clr = 1: cnt_q = 0, acc_q = 0.  en = 1: tick → cnt_q = 0 và acc_q = acc_sum[3:0]; không tick → cnt_q + 1.&lt;br&gt;Tick thứ k sau clr cách k·div_int + ⌊k·div_frac / 16⌋ chu kỳ pclk. Ví dụ BAUD = 0x900D (div_int = 13, div_frac = 9): 13,5625 chu kỳ/tick.&lt;br&gt;Nối trong core: TX: en = tx_baud_en, clr = tx_baud_clr.  RX: en = rx_baud_en, clr = rx_baud_clr." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;" vertex="1" parent="1">
           <mxGeometry x="20" y="470" width="1300" height="80" as="geometry" />
         </mxCell>
         <mxCell id="q7-e0" value="div_frac (4 bit)" style="endArrow=block;endFill=1;endSize=5;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;strokeColor=#333333;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.3333;entryDx=0;entryDy=0;" edge="1" parent="1" source="q7-idiv_frac" target="q7-add">
