@@ -1,0 +1,68 @@
+# Demo STM32: DE2-115 (EP4CE115F29C7) chỉ chạy IP tt_um_hust_apb_uart, RTL lấy nguyên từ github/main/src.
+set_global_assignment -name FAMILY "Cyclone IV E"
+set_global_assignment -name DEVICE EP4CE115F29C7
+set_global_assignment -name TOP_LEVEL_ENTITY fpga1_top
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name SDC_FILE demo_stm32.sdc
+set_global_assignment -name VERILOG_FILE ../fpga1_top.v
+set_global_assignment -name VERILOG_FILE ../fpga1_pll.v
+set_global_assignment -name VERILOG_FILE ../../../github/main/src/apb_uart.v
+set_global_assignment -name VERILOG_FILE ../../../github/main/src/apb_uart_core.v
+set_global_assignment -name VERILOG_FILE ../../../github/main/src/baud_gen.v
+set_global_assignment -name VERILOG_FILE ../../../github/main/src/spi2apb.v
+set_global_assignment -name VERILOG_FILE ../../../github/main/src/sync_2ff.v
+set_global_assignment -name VERILOG_FILE ../../../github/main/src/tt_um_hust_apb_uart.v
+set_global_assignment -name VERILOG_FILE ../../../github/main/src/uart_regs.v
+set_global_assignment -name VERILOG_FILE ../../../github/main/src/uart_rx.v
+set_global_assignment -name VERILOG_FILE ../../../github/main/src/uart_tx.v
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS_WEAK_PULLUP "AS INPUT TRI-STATED"
+
+# Clock, nút, công tắc, LED trên board
+set_location_assignment PIN_Y2 -to CLOCK_50
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to CLOCK_50
+set_location_assignment PIN_M23 -to KEY0
+set_instance_assignment -name IO_STANDARD "2.5 V" -to KEY0
+set_location_assignment PIN_AB28 -to SW0
+set_instance_assignment -name IO_STANDARD "2.5 V" -to SW0
+set_location_assignment PIN_E21 -to LEDG[0]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to LEDG[0]
+set_location_assignment PIN_E22 -to LEDG[1]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to LEDG[1]
+set_location_assignment PIN_E25 -to LEDG[2]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to LEDG[2]
+set_location_assignment PIN_G19 -to LEDR[0]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to LEDR[0]
+set_location_assignment PIN_F19 -to LEDR[1]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to LEDR[1]
+set_location_assignment PIN_E19 -to LEDR[2]
+set_instance_assignment -name IO_STANDARD "2.5 V" -to LEDR[2]
+
+# JP5 (JP6 = 3,3 V). JP5 chân 11 là 5 V: không nối.
+set_location_assignment PIN_AB22 -to SPI_CS_N
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SPI_CS_N
+set_location_assignment PIN_AC15 -to SPI_SCLK
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SPI_SCLK
+set_location_assignment PIN_AB21 -to SPI_MOSI
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SPI_MOSI
+set_location_assignment PIN_Y17 -to SPI_MISO
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SPI_MISO
+set_location_assignment PIN_AC21 -to TX_DONE
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to TX_DONE
+set_location_assignment PIN_Y16 -to RX_DONE
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to RX_DONE
+set_location_assignment PIN_AD21 -to PARITY_ERR
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to PARITY_ERR
+set_location_assignment PIN_AE16 -to IRQ
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to IRQ
+set_location_assignment PIN_AF16 -to FT_TXD
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to FT_TXD
+set_location_assignment PIN_AD19 -to FT_RXD
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to FT_RXD
+set_location_assignment PIN_AF15 -to FT_CTS
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to FT_CTS
+
+# Pull-up yếu: rút dây FT232RL hoặc STM32 thì rx và cs_n nghỉ ở 1, IP không nhận rác.
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to FT_TXD
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to SPI_CS_N
+
+set_global_assignment -name LAST_QUARTUS_VERSION "24.1std.0 Lite Edition"

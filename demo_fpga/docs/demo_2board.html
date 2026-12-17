@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo IP UART trên 2 board DE2-115 — tín hiệu và nút bấm</title>
+<style>
+  :root { --bg:#f6f7f9; --fg:#1d2330; --mute:#5b6477; --line:#d9dee7; --card:#fff;
+          --spi:#2f6fd6; --st:#c7701c; --uart:#2e9d6a; --jtag:#8a4fd1; --gnd:#555; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.55 system-ui, "Segoe UI", sans-serif; color:var(--fg); background:var(--bg); }
+  main { max-width:1150px; margin:0 auto; padding:24px; }
+  h1 { margin:0 0 4px; font-size:26px; } h2 { margin:28px 0 10px; font-size:20px; }
+  .sub { color:var(--mute); margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px 18px; margin:12px 0; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:#eef1f6; }
+  code { background:#eef1f6; padding:0 4px; border-radius:3px; }
+  .tag { display:inline-block; padding:0 7px; border-radius:10px; color:#fff; font-size:12px; font-weight:600; }
+  .spi{background:var(--spi)} .st{background:var(--st)} .uart{background:var(--uart)} .jtag{background:var(--jtag)} .gnd{background:var(--gnd)}
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .warn { border-left:4px solid #c0392b; background:#fdf1ef; padding:8px 12px; border-radius:4px; }
+  svg text { font-family:system-ui, "Segoe UI", sans-serif; }
+  @media (max-width:820px) { .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Demo IP UART trên 2 board DE2-115</h1>
+<p class="sub">Tín hiệu đi từ đâu tới đâu, hiện ở đèn nào, nút nào để làm gì. Board 1 = IP UART (<code>fpga1_top</code>), board 2 = Nios V (<code>fpga2_top</code> + firmware).</p>
+
+<h2>1. Sơ đồ tổng thể</h2>
+<div class="card">
+<svg viewBox="0 0 1100 430" width="100%" role="img" aria-label="Sơ đồ nối PC, board 1 và board 2">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker>
+  </defs>
+  <!-- PC -->
+  <rect x="20" y="140" width="190" height="170" rx="10" fill="#fff" stroke="#9aa3b5"/>
+  <text x="115" y="168" text-anchor="middle" font-size="17" font-weight="700">PC</text>
+  <text x="115" y="192" text-anchor="middle" font-size="13">App UartDemo.exe</text>
+  <text x="115" y="230" text-anchor="middle" font-size="12" fill="#5b6477">COMx (cáp USB–RS-232)</text>
+  <text x="115" y="285" text-anchor="middle" font-size="12" fill="#5b6477">USB-Blaster (juart-terminal)</text>
+  <!-- Board 1 -->
+  <rect x="330" y="30" width="330" height="210" rx="10" fill="#fff" stroke="#2e9d6a" stroke-width="2"/>
+  <text x="495" y="58" text-anchor="middle" font-size="17" font-weight="700">Board 1 — IP UART</text>
+  <text x="495" y="80" text-anchor="middle" font-size="12" fill="#5b6477">PLL 50→25 MHz · tt_um_hust_apb_uart · spi2apb</text>
+  <rect x="380" y="100" width="230" height="60" rx="6" fill="#eef6f1" stroke="#2e9d6a"/>
+  <text x="495" y="126" text-anchor="middle" font-size="13">Thanh ghi: TXDATA RXDATA CFG</text>
+  <text x="495" y="146" text-anchor="middle" font-size="13">CTRL STAT BAUD IER</text>
+  <text x="495" y="190" text-anchor="middle" font-size="12">LED: LEDG0 tx_done · LEDG1 rx_done · LEDG2 irq</text>
+  <text x="495" y="210" text-anchor="middle" font-size="12">LEDR0 parity_err · LEDR1 rts_n · LEDR2 cts_n</text>
+  <text x="495" y="230" text-anchor="middle" font-size="12">KEY0 reset IP · SW0 chặn phát</text>
+  <!-- Board 2 -->
+  <rect x="330" y="290" width="330" height="125" rx="10" fill="#fff" stroke="#8a4fd1" stroke-width="2"/>
+  <text x="495" y="318" text-anchor="middle" font-size="17" font-weight="700">Board 2 — Nios V (CPU)</text>
+  <text x="495" y="340" text-anchor="middle" font-size="12" fill="#5b6477">SPI master ~1,92 MHz · PIO · JTAG UART · firmware app.elf</text>
+  <text x="495" y="362" text-anchor="middle" font-size="12">LEDR/LEDG/HEX hiện trạng thái IP</text>
+  <text x="495" y="382" text-anchor="middle" font-size="12">KEY3 reset Nios · KEY0 xoá đếm · SW1 đổi HEX · SW2 HOLD</text>
+  <!-- PC <-> board1 UART -->
+  <line x1="210" y1="215" x2="328" y2="150" stroke="#2e9d6a" stroke-width="3" marker-end="url(#a)" marker-start="url(#a)"/>
+  <text x="225" y="165" font-size="12" fill="#2e9d6a" font-weight="600">UART: TXD/RXD,</text>
+  <text x="225" y="180" font-size="12" fill="#2e9d6a" font-weight="600">RTS→cts_n, CTS←rts_n</text>
+  <!-- PC <-> board2 JTAG -->
+  <line x1="210" y1="280" x2="328" y2="350" stroke="#8a4fd1" stroke-width="3" marker-end="url(#a)" marker-start="url(#a)"/>
+  <text x="222" y="335" font-size="12" fill="#8a4fd1" font-weight="600">JTAG UART: dòng ST ↑</text>
+  <text x="222" y="350" font-size="12" fill="#8a4fd1" font-weight="600">lệnh CFG/BAUD/ECHO ↓</text>
+  <!-- board2 -> board1 SPI -->
+  <line x1="700" y1="300" x2="700" y2="232" stroke="#2f6fd6" stroke-width="3" marker-end="url(#a)"/>
+  <text x="712" y="262" font-size="12" fill="#2f6fd6" font-weight="600">cs_n, sclk, mosi (chân 1–3)</text>
+  <line x1="760" y1="232" x2="760" y2="300" stroke="#2f6fd6" stroke-width="3" marker-end="url(#a)"/>
+  <text x="772" y="280" font-size="12" fill="#2f6fd6" font-weight="600">miso (chân 4)</text>
+  <line x1="880" y1="232" x2="880" y2="300" stroke="#c7701c" stroke-width="3" marker-end="url(#a)"/>
+  <text x="892" y="256" font-size="12" fill="#c7701c" font-weight="600">tx_done, rx_done,</text>
+  <text x="892" y="272" font-size="12" fill="#c7701c" font-weight="600">parity_err, irq (chân 5–8)</text>
+  <line x1="1040" y1="232" x2="1040" y2="300" stroke="#555" stroke-width="3" stroke-dasharray="5 4"/>
+  <text x="1000" y="290" font-size="12" fill="#555" font-weight="600">GND (chân 12)</text>
+  <!-- header bars -->
+  <rect x="680" y="214" width="400" height="18" rx="4" fill="#eef1f6" stroke="#9aa3b5"/>
+  <text x="880" y="227" text-anchor="middle" font-size="11">JP5 board 1</text>
+  <rect x="680" y="300" width="400" height="18" rx="4" fill="#eef1f6" stroke="#9aa3b5"/>
+  <text x="880" y="313" text-anchor="middle" font-size="11">JP5 board 2 (cùng số chân, nối qua breadboard)</text>
+</svg>
+<p><span class="tag uart">UART</span> dữ liệu người dùng &nbsp; <span class="tag spi">SPI</span> Nios đọc/ghi thanh ghi IP &nbsp; <span class="tag st">Trạng thái</span> 4 dây báo cờ nhanh &nbsp; <span class="tag jtag">JTAG</span> báo cáo lên app &nbsp; <span class="tag gnd">GND</span> đất chung</p>
+</div>
+
+<h2>2. Dây nối giữa 2 board (JP5)</h2>
+<div class="card">
+<table>
+<tr><th>JP5 chân</th><th>GPIO</th><th>Tín hiệu</th><th>Chiều</th><th>Ý nghĩa</th></tr>
+<tr><td>1</td><td>GPIO[0]</td><td><span class="tag spi">cs_n</span></td><td>board 2 → board 1</td><td>Chọn IP; thấp suốt 1 khung SPI 7 byte</td></tr>
+<tr><td>2</td><td>GPIO[1]</td><td><span class="tag spi">sclk</span></td><td>board 2 → board 1</td><td>Xung SPI ~1,92 MHz (≤ 2,5 MHz của IP)</td></tr>
+<tr><td>3</td><td>GPIO[2]</td><td><span class="tag spi">mosi</span></td><td>board 2 → board 1</td><td>Lệnh + dữ liệu ghi (B0 lệnh, B2–B5 dữ liệu)</td></tr>
+<tr><td>4</td><td>GPIO[3]</td><td><span class="tag spi">miso</span></td><td>board 1 → board 2</td><td>Dữ liệu đọc (B2–B5) và B6 = pslverr / cmd_err</td></tr>
+<tr><td>5</td><td>GPIO[4]</td><td><span class="tag st">tx_done</span></td><td>board 1 → board 2</td><td>Bộ phát rảnh: Nios được ghi byte echo</td></tr>
+<tr><td>6</td><td>GPIO[5]</td><td><span class="tag st">rx_done</span></td><td>board 1 → board 2</td><td>Có byte mới: Nios đọc RXDATA</td></tr>
+<tr><td>7</td><td>GPIO[6]</td><td><span class="tag st">parity_err</span></td><td>board 1 → board 2</td><td>Byte vừa nhận sai parity</td></tr>
+<tr><td>8</td><td>GPIO[7]</td><td><span class="tag st">irq</span></td><td>board 1 → board 2</td><td>Ngắt theo IER. Firmware đặt IER = 4 (chỉ err_ie) → irq = 1 nghĩa là <b>byte đang chờ có lỗi</b></td></tr>
+<tr><td>12</td><td>—</td><td><span class="tag gnd">GND</span></td><td>—</td><td>Đất chung, cắm trước tiên</td></tr>
+</table>
+<p class="warn"><b>Không nối</b> chân 11 (5 V) và chân 29 (3,3 V). Jumper JP6 cả 2 board ở 3,3 V.</p>
+</div>
+
+<h2>3. Board 1 — IP UART</h2>
+<div class="grid">
+<div class="card">
+<h3>Đèn</h3>
+<table>
+<tr><th>Đèn</th><th>Tín hiệu</th><th>Sáng khi</th></tr>
+<tr><td>LEDG0</td><td>tx_done</td><td>Bộ phát rảnh (sáng ngay sau reset)</td></tr>
+<tr><td>LEDG1</td><td>rx_done</td><td>Có byte chưa đọc</td></tr>
+<tr><td>LEDG2</td><td>irq</td><td>IER = 4: byte nhận có lỗi (parity / frame / overrun)</td></tr>
+<tr><td>LEDR0</td><td>parity_err</td><td>Byte nhận sai parity</td></tr>
+<tr><td>LEDR1</td><td>rts_n</td><td>IP đầy (bảo PC dừng gửi) hoặc rx_dis</td></tr>
+<tr><td>LEDR2</td><td>cts_n</td><td>IP bị cấm phát (SW0 = 1 hoặc PC tắt RTS)</td></tr>
+</table>
+</div>
+<div class="card">
+<h3>Nút, công tắc, cổng</h3>
+<table>
+<tr><th>Phần tử</th><th>Làm gì</th></tr>
+<tr><td>KEY0</td><td>Reset IP (về 5N1, 115200). Sau đó bấm KEY3 board 2 để Nios cấu hình lại 8N1</td></tr>
+<tr><td>SW0</td><td>1 = chặn IP phát (cts_n = 1); 0 = cho phát nếu PC bật RTS</td></tr>
+<tr><td>Cổng DB9 RS-232</td><td>Dữ liệu UART với PC: TXD/RXD; RTS từ PC → cts_n; rts_n → CTS về PC</td></tr>
+<tr><td>Cổng BLASTER</td><td>Chỉ để nạp <code>fpga1.sof</code></td></tr>
+</table>
+</div>
+</div>
+
+<h2>4. Board 2 — Nios V</h2>
+<div class="grid">
+<div class="card">
+<h3>Đèn đỏ LEDR</h3>
+<table>
+<tr><th>Đèn</th><th>Hiện</th><th>Nguồn</th></tr>
+<tr><td>LEDR7–0</td><td>STAT: [0] tx_done [1] rx_done [2] parity_err [3] rx_busy [4] tx_dis [5] rx_dis [6] frame_err [7] overrun</td><td>STAT đọc qua SPI 50 ms/lần (lưới) hoặc khi byte có lỗi — không đọc mỗi byte</td></tr>
+<tr><td>LEDR8</td><td>fault, giữ đến reset (đọc lại CFG/BAUD sai, chờ đổi cấu hình quá 2 s)</td><td>firmware</td></tr>
+<tr><td>LEDR9</td><td>miso có hoạt động</td><td rowspan="4">RTL kéo dài xung 50 ms</td></tr>
+<tr><td>LEDR10</td><td>mosi có hoạt động</td></tr>
+<tr><td>LEDR11</td><td>sclk có hoạt động</td></tr>
+<tr><td>LEDR12</td><td>cs_n đang chọn IP</td></tr>
+<tr><td>LEDR13</td><td>irq = có lỗi (IER = 4)</td><td rowspan="4">4 dây GPIO — firmware <b>điều khiển theo các dây này</b> (nhanh, không tốn khung SPI)</td></tr>
+<tr><td>LEDR14</td><td>parity_err</td></tr>
+<tr><td>LEDR15</td><td>rx_done</td></tr>
+<tr><td>LEDR16</td><td>tx_done</td></tr>
+<tr><td>LEDR17</td><td>lỗi SPI (B6: pslverr hoặc cmd_err), sáng ~0,5 s</td><td>firmware</td></tr>
+</table>
+</div>
+<div class="card">
+<h3>Đèn xanh, HEX, nút</h3>
+<table>
+<tr><th>Phần tử</th><th>Hiện / làm gì</th></tr>
+<tr><td>LEDG7–0</td><td>Byte cuối nhận được (nhị phân)</td></tr>
+<tr><td>LEDG8</td><td>Echo đang bật</td></tr>
+<tr><td>HEX, SW1 = 0</td><td>HEX7–4: baud (<code>1152</code> = 115200), HEX2–0: khung (<code>8n1</code>)</td></tr>
+<tr><td>HEX, SW1 = 1</td><td>HEX7–6: số byte đã nhận, HEX1–0: byte cuối (hex)</td></tr>
+<tr><td>HEX3 = <code>H</code></td><td>Đang HOLD (cả hai màn SW1)</td></tr>
+<tr><td>SW2</td><td>1 = <b>HOLD</b>: Nios ngừng đọc RXDATA → IP đầy, byte sau gây overrun (demo). Tương đương ô "Tạm dừng đọc" trên app</td></tr>
+<tr><td>KEY3</td><td>Reset Nios: chạy lại firmware, ghi lại CFG 03 / BAUD 900D / IER 4; đặt lại mis, tmax, drop</td></tr>
+<tr><td>KEY0</td><td>Xoá số byte nhận (giữ &gt; 20 ms)</td></tr>
+<tr><td>Cổng BLASTER</td><td>Nạp <code>fpga2.sof</code>, <code>app.elf</code>; kênh JTAG UART tới app (phải cắm suốt demo)</td></tr>
+</table>
+</div>
+</div>
+
+<h2>5. App PC (UartDemo.exe)</h2>
+<div class="card">
+<table>
+<tr><th>Vùng / nút</th><th>Đi đâu</th><th>Làm gì</th></tr>
+<tr><td>COM, Baud, Data, Parity, Stop</td><td>cổng COM → board 1</td><td>Khung bên PC; phải giống CFG/BAUD của IP</td></tr>
+<tr><td>Kết nối COM</td><td>board 1</td><td>Mở cổng (khoá các ô khung khi đang mở)</td></tr>
+<tr><td>Giống FPGA</td><td>trong app</td><td>Chép khung + baud từ ô "Cấu hình IP trên FPGA" sang ô PC</td></tr>
+<tr><td>PC RTS (→ cts_n IP)</td><td>dây RTS → board 1</td><td>Bỏ tick: IP dừng phát (LEDR2 board 1 sáng)</td></tr>
+<tr><td>PC CTS (← rts_n IP)</td><td>dây CTS ← board 1</td><td>Báo "IP sẵn sàng" / "IP đầy"</td></tr>
+<tr><td>Ô gửi + Gửi, ô TX/RX, Echo</td><td>board 1 ↔ PC</td><td>Gửi chữ, xem echo; Echo đếm khớp / sai / chờ / dư</td></tr>
+<tr><td>Xoá</td><td>trong app</td><td>Xoá trắng TX, RX, Sự kiện và đặt lại đếm Echo (không ngắt kết nối)</td></tr>
+<tr><td>Kết nối Nios</td><td>JTAG → board 2</td><td>Chạy juart-terminal ẩn, nhận dòng <code>ST</code>, cập nhật đèn trên app</td></tr>
+<tr><td>Cấu hình IP trên FPGA + Ghi lên FPGA</td><td>JTAG → Nios → SPI → board 1</td><td>Gửi <code>BAUD HHHH</code> rồi <code>CFG HH</code>; IP từ chối khi bận (E4)</td></tr>
+<tr><td>Nios echo</td><td>JTAG → board 2</td><td><code>ECHO 1/0</code>: bật / tắt gửi lại byte</td></tr>
+<tr><td>Tạm dừng đọc (HOLD)</td><td>JTAG → board 2</td><td><code>HOLD 1/0</code>: Nios ngừng / tiếp tục đọc byte. Dòng "HOLD: ĐANG BẬT" đỏ khi HOLD bật bởi app hoặc SW2</td></tr>
+<tr><td>Đọc lại (DUMP)</td><td>JTAG → board 2</td><td>Nios đọc lại mọi thanh ghi và gửi 1 dòng <code>ST</code></td></tr>
+<tr><td>Chẩn đoán (mis / tmax / drop)</td><td>từ dòng <code>ST</code></td><td>Khi mất byte, cho biết lỗi ở đâu. Xanh = tốt, đỏ = có vấn đề (bảng dưới)</td></tr>
+</table>
+<p>Dòng trạng thái: <code>ST stat=HH rx=HH cfg=HH baud=HHHH ier=H pin=bbbb b6=HH n=nhận/echo/parity/frame/overrun/pslverr hold=0|1 mis=N tmax=N drop=N</code> — <code>pin</code> theo thứ tự tx_done, rx_done, parity_err, irq. Nios chỉ gửi dòng này khi đường RX yên ≥ 2 ms (in chữ chậm, có thể làm mất byte ở 115200), nhưng không hoãn quá 0,5 s.</p>
+<table>
+<tr><th>Bộ đếm</th><th>Nghĩa</th><th>Tốt</th><th>Xấu thì</th></tr>
+<tr><td><code>mis</code></td><td>Số lần dây rx_done / tx_done khác STAT (Nios kiểm 50 ms/lần)</td><td>0</td><td>Dây breadboard chập chờn → sửa dây</td></tr>
+<tr><td><code>tmax</code></td><td>Vòng lặp firmware lâu nhất (µs); app so với thời gian 1 ký tự</td><td>&lt; 86,8 µs ở 115200 8N1</td><td>Nios không kịp → giảm baud hoặc tăng pclk</td></tr>
+<tr><td><code>drop</code></td><td>Byte echo bỏ vì hàng đợi 512 byte đầy</td><td>0</td><td>Chuỗi quá dài (giới hạn mục 8), không phải lỗi IP</td></tr>
+</table>
+</div>
+
+<h2>6. Một byte đi một vòng (echo)</h2>
+<div class="card">
+<ol>
+<li>PC gửi <code>'A'</code> qua COM → chân RXD board 1 → IP nhận, bật <b>rx_done</b> (LEDG1 board 1, dây chân 6 → LEDR15 board 2).</li>
+<li>Nios thấy <b>dây</b> rx_done = 1 → 1 khung SPI đọc RXDATA (LEDR9–12 nháy) → đọc RXDATA xoá cờ. Chỉ khi dây irq (lỗi) = 1 mới đọc STAT trước để biết lỗi gì.</li>
+<li>Byte vào hàng đợi echo. Khi đường RX yên: board 2 hiện byte (LEDG7–0, HEX1–0 = <code>41</code> khi SW1 = 1) và gửi dòng <code>ST</code> lên app.</li>
+<li>Nếu echo bật và <b>dây</b> tx_done = 1: Nios ghi TXDATA = 0x41, ghi CTRL start_tx (2 khung SPI).</li>
+<li>IP phát <code>'A'</code> trên TXD → PC; app thấy ở ô RX, Echo "khớp" tăng 1.</li>
+</ol>
+<p>Dây có thể chập chờn, nên 50 ms/lần Nios đọc STAT để kiểm ("lưới"): dây lệch STAT → tăng <code>mis</code>, byte dây bỏ sót vẫn được đọc / echo (chậm hơn, không treo).</p>
+</div>
+
+<h2>7. Kịch bản demo nhanh</h2>
+<div class="card">
+<table>
+<tr><th>Làm</th><th>Thấy</th></tr>
+<tr><td>Gõ <code>Hello</code></td><td>RX app hiện <code>Hello</code>; HEX1–0 <code>6F</code></td></tr>
+<tr><td>FPGA 8E1, PC 8N1, gửi chữ</td><td>LEDR0 board 1, LEDR2 + LEDR14 board 2, đèn đỏ parity_err trên app</td></tr>
+<tr><td>Bật HOLD (ô trên app hoặc SW2 board 2), gửi <code>A</code> rồi <code>B</code></td><td><code>A</code>: rx_done, PC CTS "IP đầy". <code>B</code>: overrun (LEDR7 board 2), STAT 0x83. Tắt HOLD: Nios đọc ra <code>A</code> (IP giữ byte cũ đúng spec)</td></tr>
+<tr><td>Dán đoạn văn (HOLD tắt), ≤ 115200, dưới ~500 byte</td><td>Echo khớp hết, overrun 0; Chẩn đoán xanh (<code>mis=0</code>, <code>tmax</code> &lt; 1 ký tự, <code>drop=0</code>)</td></tr>
+<tr><td>Dán chuỗi rất dài (vài nghìn byte) ở 115200</td><td>Overrun vẫn 0, nhưng <code>drop</code> &gt; 0, Echo thiếu: echo chậm hơn nhận (mục 8)</td></tr>
+<tr><td>Bỏ tick PC RTS hoặc SW0 board 1 = 1</td><td>IP không phát; bật lại thì phát tiếp</td></tr>
+<tr><td>Ghi BAUD khác baud PC</td><td>Byte nhận sai / frame_err</td></tr>
+</table>
+</div>
+
+<h2>8. Giới hạn tốc độ (để giải thích khi demo)</h2>
+<div class="card">
+<p>IP chỉ có <b>1 byte</b> RXDATA và không có FIFO, Nios đọc / ghi qua SPI: 1 khung 56 bit ở 2,5 MHz = <b>22,4 µs</b>. Ở 115200 (8N1) một ký tự dài <b>86,8 µs</b>: Nios phải đọc xong byte trước khi byte kế nhận xong.</p>
+<table>
+<tr><th>Cách làm</th><th>Khung SPI / byte</th><th>Thời gian</th><th>115200</th></tr>
+<tr><td>Đọc STAT mỗi byte (bản cũ)</td><td>STAT + RXDATA + TXDATA + CTRL = 4</td><td>89,6 µs</td><td>Không kịp → overrun</td></tr>
+<tr><td>Theo dây (bản mới)</td><td>RXDATA + TXDATA + CTRL = 3</td><td>67,2 µs</td><td>Kịp, dư ~19 µs cho CPU</td></tr>
+</table>
+<ul>
+<li><b>Echo chậm hơn nhận</b>: IP không có FIFO phát, chỉ ghi TXDATA khi tx_done = 1 → giữa 2 byte phát luôn có khoảng nghỉ ≥ 1–2 khung. PC dán liên tục thì hàng đợi echo dài dần; 512 byte tràn sau khoảng 2000 byte ở 115200 → <code>drop</code>.</li>
+<li><b>Trên 115200</b>: gửi liên tục cần SPI nhanh hơn spec cho phép (f_SCLK ≤ pclk/10); ký tự đơn ở baud cao có thể hỏng do chip RS-232 trên cổng DB9 (đang kiểm).</li>
+<li><b>RTS/CTS</b> đã có trong phần cứng (rts_n → CTS của PC), nhưng CH340 dừng trễ 1–2 byte, nên không chống được overrun với bộ đệm 1 byte.</li>
+</ul>
+</div>
+</main>
+</body>
+</html>

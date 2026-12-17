@@ -27,8 +27,8 @@ This repository follows the layout of [ttsky-verilog-template](https://github.co
 
 `rtl` is a symlink to `src` and holds no copy of the design. Edit the files in `src/`.
 
-- Linux and macOS: `git clone https://github.com/KaneThanh/i2c-apb-uart` recreates the symlink.
-- Windows: turn on Developer Mode, then clone with `git clone -c core.symlinks=true https://github.com/KaneThanh/i2c-apb-uart`. Without these, `rtl` is checked out as a text file that contains `src`.
+- Linux and macOS: `git clone https://github.com/KaneThanh/SPI_APB_UART_product` recreates the symlink.
+- Windows: turn on Developer Mode, then clone with `git clone -c core.symlinks=true https://github.com/KaneThanh/SPI_APB_UART_product`. Without these, `rtl` is checked out as a text file that contains `src`.
 
 ## GitHub Actions
 

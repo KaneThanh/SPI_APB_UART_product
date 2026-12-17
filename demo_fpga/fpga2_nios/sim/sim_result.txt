@@ -1,0 +1,16 @@
+** Note: (vlog-220) 'modelsim.ini' is used as the ini file.
+# ** Note: (vsim-12126) Error and warning message counts have been restored: Errors=0, Warnings=35.
+# PASS A6a nhấn KEY3 -> reset_n = 0
+# PASS A6b nhả KEY3 -> reset_n = 1 sau <= 3 chu kỳ
+# PASS A3  LEDR = 111110000111111111
+# PASS A7  HEX0=55 HEX7=2a
+# PASS A2  gpio_in = 1010 (bit0 = tx_done = GPIO4)
+# PASS A1  hết khung: cs_n = 1, sclk = 0, mosi = 0 trên dây
+# PASS B1  MISO = 00000000000100 (mong 00 00 00000001 00)
+# PASS A5  ngay sau khung: LEDR12, LEDR11 sáng
+# PASS A4  LEDR11 tắt sau 50.0 ms
+# PASS B2  gpio_in = 0011 (tx_done, rx_done = 1)
+# PASS B3  B6 = 00
+# PASS A8  GPIO_NC luôn Z
+# TONG: PASS
+# Errors: 0, Warnings: 35
