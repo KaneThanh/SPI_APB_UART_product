@@ -218,6 +218,27 @@ Mỗi ô ghi setup / hold slack (ns). TNS bằng 0 ở mọi corner. Hold của 
 | **Tổng, vectorless** | **338,04** | **317,41** | **305,79** | **288,77** | **292,86** |
 | **Tổng, theo VCD** | 317,84 | **296,53** (−6,7%) | chưa đo | chưa đo | chưa đo |
 
+#### Công suất vectorless ở 9 corner (µW)
+
+Số lấy từ `power.rpt` của bước `stapostpnr` ở từng corner, cùng activity mặc định như bảng trên. Nguồn: `runs/wokwi/58-openroad-stapostpnr/<corner>/power.rpt` (wrapper v4.0) và `flow_sta_layout/librelane_apb_uart/runs/RUN_2026-12-17_11-25-23/58-openroad-stapostpnr/<corner>/power.rpt` (APB v4.1).
+
+| Corner | Wrapper v4.0: internal | switching | leakage | **tổng** | APB v4.1: internal | switching | leakage | **tổng** |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| min_ss_100C_1v60 | 186,07 | 58,73 | 6,780 | 251,58 | 162,09 | 64,53 | 6,528 | 233,14 |
+| nom_ss_100C_1v60 | 186,07 | 61,51 | 6,780 | 254,35 | 162,07 | 67,07 | 6,528 | 235,66 |
+| max_ss_100C_1v60 | 186,05 | 64,40 | 6,780 | 257,23 | 162,04 | 69,81 | 6,528 | 238,38 |
+| min_tt_025C_1v80 | 237,58 | 76,28 | 0,009 | 313,87 | 206,24 | 83,38 | 0,012 | 289,63 |
+| nom_tt_025C_1v80 | 237,60 | 79,80 | 0,009 | **317,41** | 206,25 | 86,60 | 0,012 | **292,86** |
+| max_tt_025C_1v80 | 237,61 | 83,46 | 0,009 | 321,08 | 206,27 | 90,07 | 0,012 | 296,35 |
+| min_ff_n40C_1v95 | 274,11 | 91,16 | 0,016 | 365,29 | 237,35 | 99,47 | 0,021 | 336,84 |
+| nom_ff_n40C_1v95 | 274,14 | 95,30 | 0,016 | 369,45 | 237,35 | 103,25 | 0,021 | 340,62 |
+| max_ff_n40C_1v95 | 274,18 | 99,59 | 0,016 | **373,79** | 237,34 | 107,32 | 0,021 | **344,68** |
+
+- **Công suất lớn nhất ở max_ff_n40C_1v95:** 373,79 µW (wrapper) và 344,68 µW (APB). Điện áp 1,95 V cao nhất, công suất động tỉ lệ với V².
+- **SS có tổng nhỏ nhất** vì chạy ở 1,60 V, nhưng leakage cao nhất (≈6,5–6,8 µW) do nhiệt độ 100 °C. Ở TT và FF, leakage dưới 0,03 µW.
+- **RC trích xuất** chỉ đổi phần switching, khoảng ±4% giữa min và max. Phần internal gần như không đổi.
+- Các bảng khác dùng TT/nom làm số danh định để so giữa các bản.
+
 ### 6.3. Thống kê vật lý
 
 | Chỉ tiêu | Wrapper v3.0 | Wrapper v4.0 | APB v3.0 | APB v4.0 | APB v4.1 |
